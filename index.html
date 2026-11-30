@@ -149,6 +149,26 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
 .news-item:active { background: #e4e4e7; }
 .news-item.read { color: #a1a1aa; opacity: 0.7; }
 .news-item.invalid { opacity: 0.6; cursor: default; }
+
+/* 習慣トラッカー */
+.habit-list { display: flex; flex-direction: column; gap: 8px; }
+.habit-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  background: #f4f4f5; border-radius: 8px; border: 1px solid #e4e4e7;
+}
+.habit-item input[type="checkbox"] { width: 20px; height: 20px; flex-shrink: 0; accent-color: #3f3f46; }
+.habit-main { flex: 1; min-width: 0; }
+.habit-title { font-size: 0.9em; }
+.habit-streak { font-size: 0.75em; color: #ea580c; margin-top: 2px; }
+
+/* よく使うリンク */
+.bookmark-list { display: flex; flex-direction: column; gap: 8px; }
+.bookmark-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  background: #f4f4f5; border-radius: 8px; border: 1px solid #e4e4e7;
+}
+.bookmark-link { flex: 1; min-width: 0; font-size: 0.9em; color: #18181b; text-decoration: none; word-break: break-all; }
+.bookmark-link:active { opacity: 0.7; }
 .news-item .src { display: block; font-size: 0.75em; color: #3f3f46; margin-top: 4px; font-weight: bold; }
 
 /* カレンダーカード */
@@ -359,6 +379,9 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
         </select>
         <button class="btn btn-primary" onclick="addTodo()">追加</button>
       </div>
+      <div class="todo-add-row">
+        <input type="text" id="todoSearchInput" placeholder="🔍 タイトル・メモ・カテゴリで検索…" oninput="renderTodos()">
+      </div>
       <div class="todo-sort-row">
         <label for="todoSortMode">並び替え：</label>
         <select id="todoSortMode" onchange="changeTodoSortMode()">
@@ -382,6 +405,30 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
         <button class="btn btn-primary" onclick="addCountdown()">追加</button>
       </div>
       <div class="countdown-list" id="countdownList" aria-live="polite"></div>
+    </div>
+
+    <!-- 習慣トラッカー -->
+    <div class="card">
+      <div class="card-title">🔥 習慣トラッカー</div>
+      <div class="card-sub">毎日続けたい習慣をチェックして、連続達成日数を記録します</div>
+      <div class="todo-add-row">
+        <input type="text" id="habitTitleInput" placeholder="例：読書">
+        <button class="btn btn-primary" onclick="addHabit()">追加</button>
+      </div>
+      <div class="habit-list" id="habitList" aria-live="polite"></div>
+    </div>
+
+    <!-- よく使うリンク -->
+    <div class="card">
+      <div class="card-title">🔗 よく使うリンク</div>
+      <div class="card-sub">よく開くサイトをワンタップで開けるようにします</div>
+      <div class="todo-add-row">
+        <input type="text" id="bookmarkTitleInput" placeholder="タイトル">
+        <input type="text" id="bookmarkUrlInput" placeholder="https://...">
+        <button class="btn btn-primary" onclick="addBookmark()">追加</button>
+      </div>
+      <div class="bookmark-list" id="bookmarkList" aria-live="polite"></div>
+      <div class="status-msg" id="bookmarkStatus" aria-live="polite"></div>
     </div>
 
     <!-- 健康データ -->
@@ -718,6 +765,167 @@ function deleteCountdown(id) {
   renderCountdowns();
 }
 
+// ========== 習慣トラッカー ==========
+var HABIT_KEY = 'dashboardHabits';
+
+function loadHabits() {
+  try {
+    return JSON.parse(localStorage.getItem(HABIT_KEY)) || [];
+  } catch (e) {
+    return [];
+  }
+}
+function saveHabitsLocalOnly(habits) {
+  localStorage.setItem(HABIT_KEY, JSON.stringify(habits));
+}
+function saveHabits(habits) {
+  saveHabitsLocalOnly(habits);
+  pushSyncData();
+}
+
+// 今日を含めて何日連続で達成しているか。今日がまだ未チェックの場合は、
+// 昨日までの連続日数で表示する（今日分はこれからチェックできる、という見せ方にするため）
+function habitStreak(h) {
+  var doneSet = {};
+  (h.dates || []).forEach(function(d) { doneSet[d] = true; });
+  var cursor = new Date();
+  if (!doneSet[todayDateStr()]) cursor.setDate(cursor.getDate() - 1);
+  var streak = 0;
+  while (true) {
+    var mm = String(cursor.getMonth() + 1).padStart(2, '0');
+    var dd = String(cursor.getDate()).padStart(2, '0');
+    var ds = cursor.getFullYear() + '-' + mm + '-' + dd;
+    if (!doneSet[ds]) break;
+    streak++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
+function renderHabits() {
+  var listEl = document.getElementById('habitList');
+  if (!listEl) return;
+  var habits = loadHabits();
+  if (habits.length === 0) {
+    listEl.innerHTML = '<div class="status-msg">習慣はまだ登録されていません</div>';
+    return;
+  }
+  var today = todayDateStr();
+  listEl.innerHTML = habits.map(function(h) {
+    var checked = (h.dates || []).indexOf(today) !== -1;
+    return '<div class="habit-item">' +
+      '<input type="checkbox" ' + (checked ? 'checked' : '') + ' aria-label="' + escHtml(h.title) + 'を今日達成にする" onchange="toggleHabitToday(' + h.id + ')">' +
+      '<div class="habit-main">' +
+        '<div class="habit-title">' + escHtml(h.title) + '</div>' +
+        '<div class="habit-streak">🔥 ' + habitStreak(h) + '日連続</div>' +
+      '</div>' +
+      '<button class="todo-del-btn" aria-label="' + escHtml(h.title) + 'を削除" onclick="deleteHabit(' + h.id + ')">✕</button>' +
+    '</div>';
+  }).join('');
+}
+
+function addHabit() {
+  var input = document.getElementById('habitTitleInput');
+  var title = input.value.trim();
+  if (!title) return;
+  var habits = loadHabits();
+  habits.push({ id: Date.now(), title: title, dates: [] });
+  saveHabits(habits);
+  input.value = '';
+  renderHabits();
+}
+
+function toggleHabitToday(id) {
+  var habits = loadHabits();
+  var h = habits.find(function(x) { return x.id === id; });
+  if (!h) return;
+  if (!h.dates) h.dates = [];
+  var today = todayDateStr();
+  var idx = h.dates.indexOf(today);
+  if (idx === -1) h.dates.push(today); else h.dates.splice(idx, 1);
+  saveHabits(habits);
+  renderHabits();
+}
+
+function deleteHabit(id) {
+  var habits = loadHabits().filter(function(x) { return x.id !== id; });
+  saveHabits(habits);
+  renderHabits();
+}
+
+// ========== よく使うリンク（ブックマーク） ==========
+var BOOKMARK_KEY = 'dashboardBookmarks';
+var bookmarkStatusTimer = null;
+
+function loadBookmarks() {
+  try {
+    return JSON.parse(localStorage.getItem(BOOKMARK_KEY)) || [];
+  } catch (e) {
+    return [];
+  }
+}
+function saveBookmarksLocalOnly(items) {
+  localStorage.setItem(BOOKMARK_KEY, JSON.stringify(items));
+}
+function saveBookmarks(items) {
+  saveBookmarksLocalOnly(items);
+  pushSyncData();
+}
+
+// http/https以外（javascript:等）を弾くための簡易チェック
+function isValidHttpUrl(url) {
+  try {
+    var u = new URL(url);
+    return u.protocol === 'http:' || u.protocol === 'https:';
+  } catch (e) {
+    return false;
+  }
+}
+
+function renderBookmarks() {
+  var listEl = document.getElementById('bookmarkList');
+  if (!listEl) return;
+  var items = loadBookmarks();
+  if (items.length === 0) {
+    listEl.innerHTML = '<div class="status-msg">リンクはまだ登録されていません</div>';
+    return;
+  }
+  listEl.innerHTML = items.map(function(b) {
+    return '<div class="bookmark-item">' +
+      '<a class="bookmark-link" href="' + escHtml(b.url) + '" target="_blank" rel="noopener noreferrer">' + escHtml(b.title) + '</a>' +
+      '<button class="todo-del-btn" aria-label="' + escHtml(b.title) + 'を削除" onclick="deleteBookmark(' + b.id + ')">✕</button>' +
+    '</div>';
+  }).join('');
+}
+
+function addBookmark() {
+  var titleInput = document.getElementById('bookmarkTitleInput');
+  var urlInput = document.getElementById('bookmarkUrlInput');
+  var statusEl = document.getElementById('bookmarkStatus');
+  var title = titleInput.value.trim();
+  var url = urlInput.value.trim();
+  if (!title || !url) return;
+  if (!isValidHttpUrl(url)) {
+    statusEl.textContent = 'http または https で始まる正しいURLを入力してください';
+    statusEl.className = 'status-msg error';
+    clearTimeout(bookmarkStatusTimer);
+    bookmarkStatusTimer = setTimeout(function() { statusEl.textContent = ''; statusEl.className = 'status-msg'; }, 2500);
+    return;
+  }
+  var items = loadBookmarks();
+  items.push({ id: Date.now(), title: title, url: url });
+  saveBookmarks(items);
+  titleInput.value = '';
+  urlInput.value = '';
+  renderBookmarks();
+}
+
+function deleteBookmark(id) {
+  var items = loadBookmarks().filter(function(x) { return x.id !== id; });
+  saveBookmarks(items);
+  renderBookmarks();
+}
+
 // ========== クイックメモ ==========
 var QUICK_MEMO_KEY = 'dashboardQuickMemo';
 var quickMemoStatusTimer = null;
@@ -828,8 +1036,20 @@ function changeTodoSortMode() {
   renderTodos();
 }
 
+// タイトル・メモ・カテゴリを対象にした絞り込み検索（検索欄が空なら全件対象）
+function filterTodosBySearch(todos) {
+  var input = document.getElementById('todoSearchInput');
+  var query = input ? input.value.trim().toLowerCase() : '';
+  if (!query) return todos;
+  return todos.filter(function(t) {
+    return (t.text || '').toLowerCase().indexOf(query) !== -1 ||
+      (t.memo || '').toLowerCase().indexOf(query) !== -1 ||
+      (t.category || '').toLowerCase().indexOf(query) !== -1;
+  });
+}
+
 function sortedTodos() {
-  var todos = loadTodos().filter(function(t) { return !t.completedAt; });
+  var todos = filterTodosBySearch(loadTodos().filter(function(t) { return !t.completedAt; }));
   var mode = loadTodoSortMode();
   var byPriority = function(a, b) { return priorityWeight(a) - priorityWeight(b); };
 
@@ -1692,7 +1912,9 @@ function exportBackup() {
     dashboardSettings: loadSettings(),
     dashboardTodos: loadTodos(),
     dashboardQuickMemo: localStorage.getItem(QUICK_MEMO_KEY) || '',
-    dashboardCountdowns: loadCountdowns()
+    dashboardCountdowns: loadCountdowns(),
+    dashboardHabits: loadHabits(),
+    dashboardBookmarks: loadBookmarks()
   };
   var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   var url = URL.createObjectURL(blob);
@@ -1731,6 +1953,8 @@ function importBackup(event) {
       localStorage.setItem(TODO_KEY, JSON.stringify(payload.dashboardTodos || []));
       localStorage.setItem(QUICK_MEMO_KEY, payload.dashboardQuickMemo || '');
       localStorage.setItem(COUNTDOWN_KEY, JSON.stringify(payload.dashboardCountdowns || []));
+      localStorage.setItem(HABIT_KEY, JSON.stringify(payload.dashboardHabits || []));
+      localStorage.setItem(BOOKMARK_KEY, JSON.stringify(payload.dashboardBookmarks || []));
       statusEl.textContent = '復元しました。ページを再読み込みします…';
       statusEl.className = 'status-msg';
       setTimeout(function() { location.reload(); }, 800);
@@ -2109,9 +2333,13 @@ async function pullSyncData() {
     saveTodosLocalOnly(data.todos || []);
     localStorage.setItem(QUICK_MEMO_KEY, data.quickMemo || '');
     saveCountdownsLocalOnly(data.countdowns || []);
+    saveHabitsLocalOnly(data.habits || []);
+    saveBookmarksLocalOnly(data.bookmarks || []);
     renderTodos();
     loadQuickMemo();
     renderCountdowns();
+    renderHabits();
+    renderBookmarks();
     setSyncStatus('他の端末のデータと同期しました');
     recordSyncSuccess();
     await applyAtlasInbox();
@@ -2131,6 +2359,8 @@ async function pushSyncData() {
       todos: loadTodos(),
       quickMemo: localStorage.getItem(QUICK_MEMO_KEY) || '',
       countdowns: loadCountdowns(),
+      habits: loadHabits(),
+      bookmarks: loadBookmarks(),
       updatedAt: new Date().toISOString()
     });
     await gapi.client.sheets.spreadsheets.values.update({
@@ -2353,6 +2583,8 @@ purgeOldCompletedTodos();
 document.getElementById('todoSortMode').value = loadTodoSortMode();
 renderTodos();
 renderCountdowns();
+renderHabits();
+renderBookmarks();
 renderLastSyncTime();
 loadQuickMemo();
 loadWeather();
