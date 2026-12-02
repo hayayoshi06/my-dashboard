@@ -161,6 +161,12 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
 .habit-title { font-size: 0.9em; }
 .habit-streak { font-size: 0.75em; color: #ea580c; margin-top: 2px; }
 
+/* 集中タイマー（ポモドーロ） */
+.pomodoro-time { font-size: 2.2em; font-weight: bold; text-align: center; color: #3f3f46; letter-spacing: 0.02em; }
+.pomodoro-mode { font-size: 0.85em; text-align: center; color: #71717a; margin-top: 2px; }
+.pomodoro-mode.work { color: #b91c1c; }
+.pomodoro-mode.break { color: #15803d; }
+
 /* よく使うリンク */
 .bookmark-list { display: flex; flex-direction: column; gap: 8px; }
 .bookmark-item {
@@ -393,6 +399,13 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
       <div class="todo-list" id="todoList"></div>
       <div class="status-msg" id="syncStatus" aria-live="polite"></div>
       <div class="sync-last-time" id="syncLastTime" aria-live="polite"></div>
+    </div>
+
+    <!-- 集中タイマー（ポモドーロ） -->
+    <div class="card">
+      <div class="card-title">🍅 集中タイマー</div>
+      <div class="card-sub">25分作業・5分休憩を繰り返します</div>
+      <div id="pomodoroBody" aria-live="polite"></div>
     </div>
 
     <!-- カウントダウン -->
@@ -924,6 +937,106 @@ function deleteBookmark(id) {
   var items = loadBookmarks().filter(function(x) { return x.id !== id; });
   saveBookmarks(items);
   renderBookmarks();
+}
+
+// ========== 集中タイマー（ポモドーロ） ==========
+// ページを開いている間だけ動く簡易タイマー（リロードすると止まる）。
+// バックグラウンド通知などは行わず、タブを開いたままにする前提の素朴な実装にする
+var POMODORO_WORK_MIN = 25;
+var POMODORO_BREAK_MIN = 5;
+var pomodoroState = { mode: 'idle', remainingSec: POMODORO_WORK_MIN * 60, intervalId: null, todoText: '' };
+var pomodoroOriginalTitle = document.title;
+var pomodoroTitleFlashTimer = null;
+
+function pomodoroTimeLabel(sec) {
+  var mm = String(Math.floor(sec / 60)).padStart(2, '0');
+  var ss = String(sec % 60).padStart(2, '0');
+  return mm + ':' + ss;
+}
+
+function renderPomodoro() {
+  var el = document.getElementById('pomodoroBody');
+  if (!el) return;
+  var modeLabel = pomodoroState.mode === 'work' ? '作業中' : pomodoroState.mode === 'break' ? '休憩中' : '待機中';
+  var modeCls = pomodoroState.mode === 'idle' ? '' : ' ' + pomodoroState.mode;
+  var todoLabel = pomodoroState.todoText ? '：' + escHtml(pomodoroState.todoText) : '';
+
+  var controlsHtml;
+  if (pomodoroState.mode === 'idle') {
+    var options = '<option value="">（TODOを選ばない）</option>' +
+      sortedTodos().map(function(t) { return '<option value="' + t.id + '">' + escHtml(t.text) + '</option>'; }).join('');
+    controlsHtml = '<div class="todo-add-row">' +
+      '<select id="pomodoroTodoSelect">' + options + '</select>' +
+      '<button class="btn btn-primary" onclick="startPomodoro()">開始</button>' +
+    '</div>';
+  } else {
+    controlsHtml = '<div class="todo-add-row">' +
+      '<button class="btn btn-secondary" onclick="stopPomodoro()">停止してリセット</button>' +
+    '</div>';
+  }
+
+  el.innerHTML =
+    '<div class="pomodoro-time">' + pomodoroTimeLabel(pomodoroState.remainingSec) + '</div>' +
+    '<div class="pomodoro-mode' + modeCls + '">' + modeLabel + todoLabel + '</div>' +
+    controlsHtml;
+}
+
+function startPomodoro() {
+  var sel = document.getElementById('pomodoroTodoSelect');
+  var todoId = sel ? sel.value : '';
+  var todo = todoId ? loadTodos().find(function(t) { return String(t.id) === todoId; }) : null;
+  pomodoroState.mode = 'work';
+  pomodoroState.remainingSec = POMODORO_WORK_MIN * 60;
+  pomodoroState.todoText = todo ? todo.text : '';
+  clearInterval(pomodoroState.intervalId);
+  pomodoroState.intervalId = setInterval(tickPomodoro, 1000);
+  renderPomodoro();
+}
+
+function stopPomodoro() {
+  clearInterval(pomodoroState.intervalId);
+  pomodoroState.intervalId = null;
+  pomodoroState.mode = 'idle';
+  pomodoroState.remainingSec = POMODORO_WORK_MIN * 60;
+  pomodoroState.todoText = '';
+  clearTimeout(pomodoroTitleFlashTimer);
+  document.title = pomodoroOriginalTitle;
+  renderPomodoro();
+}
+
+function tickPomodoro() {
+  pomodoroState.remainingSec--;
+  if (pomodoroState.remainingSec <= 0) {
+    var nextMode = pomodoroState.mode === 'work' ? 'break' : 'work';
+    notifyPomodoroPhaseEnd(nextMode);
+    pomodoroState.mode = nextMode;
+    pomodoroState.remainingSec = (nextMode === 'work' ? POMODORO_WORK_MIN : POMODORO_BREAK_MIN) * 60;
+  }
+  renderPomodoro();
+}
+
+// Web Audio APIで短いビープ音を鳴らす（音声ファイルを用意しなくて済むようにするため）
+function playPomodoroBeep() {
+  try {
+    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.frequency.value = 880;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    gain.gain.setValueAtTime(0.2, ctx.currentTime);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.3);
+    osc.onended = function() { ctx.close(); };
+  } catch (e) {}
+}
+
+function notifyPomodoroPhaseEnd(nextMode) {
+  playPomodoroBeep();
+  var msg = nextMode === 'break' ? '🍵 休憩の時間です！' : '🍅 作業の時間です！';
+  document.title = msg;
+  clearTimeout(pomodoroTitleFlashTimer);
+  pomodoroTitleFlashTimer = setTimeout(function() { document.title = pomodoroOriginalTitle; }, 5000);
 }
 
 // ========== クイックメモ ==========
@@ -2585,6 +2698,7 @@ renderTodos();
 renderCountdowns();
 renderHabits();
 renderBookmarks();
+renderPomodoro();
 renderLastSyncTime();
 loadQuickMemo();
 loadWeather();
