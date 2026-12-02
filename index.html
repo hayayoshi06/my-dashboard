@@ -175,6 +175,20 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
 }
 .bookmark-link { flex: 1; min-width: 0; font-size: 0.9em; color: #18181b; text-decoration: none; word-break: break-all; }
 .bookmark-link:active { opacity: 0.7; }
+
+/* 簡易家計簿 */
+.expense-total { font-size: 1.1em; font-weight: bold; color: #3f3f46; margin-bottom: 8px; }
+.expense-category-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.expense-category-row { display: flex; justify-content: space-between; font-size: 0.85em; color: #52525b; padding: 2px 4px; }
+.expense-list { display: flex; flex-direction: column; gap: 8px; }
+.expense-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  background: #f4f4f5; border-radius: 8px; border: 1px solid #e4e4e7;
+}
+.expense-main { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: baseline; }
+.expense-date { font-size: 0.75em; color: #71717a; }
+.expense-cat { font-size: 0.9em; }
+.expense-amount { font-size: 0.9em; font-weight: bold; color: #3f3f46; white-space: nowrap; }
 .news-item .src { display: block; font-size: 0.75em; color: #3f3f46; margin-top: 4px; font-weight: bold; }
 
 /* カレンダーカード */
@@ -442,6 +456,19 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
       </div>
       <div class="bookmark-list" id="bookmarkList" aria-live="polite"></div>
       <div class="status-msg" id="bookmarkStatus" aria-live="polite"></div>
+    </div>
+
+    <!-- 簡易家計簿 -->
+    <div class="card">
+      <div class="card-title">💰 簡易家計簿</div>
+      <div class="card-sub">支出を記録して、今月の合計とカテゴリ別の内訳を確認できます</div>
+      <div class="todo-add-row">
+        <input type="number" id="expenseAmountInput" placeholder="金額" min="0" step="1">
+        <input type="text" id="expenseCategoryInput" placeholder="カテゴリ（例：食費）">
+        <input type="date" id="expenseDateInput">
+        <button class="btn btn-primary" onclick="addExpense()">追加</button>
+      </div>
+      <div id="expenseBody" aria-live="polite"></div>
     </div>
 
     <!-- 健康データ -->
@@ -937,6 +964,92 @@ function deleteBookmark(id) {
   var items = loadBookmarks().filter(function(x) { return x.id !== id; });
   saveBookmarks(items);
   renderBookmarks();
+}
+
+// ========== 簡易家計簿 ==========
+// 支出データは金額という性質上、クラウド同期（AppSync）には含めず、
+// このブラウザのlocalStorageとバックアップの書き出し／読み込みのみに留める
+var EXPENSE_KEY = 'dashboardExpenses';
+
+function loadExpenses() {
+  try {
+    return JSON.parse(localStorage.getItem(EXPENSE_KEY)) || [];
+  } catch (e) {
+    return [];
+  }
+}
+function saveExpenses(items) {
+  localStorage.setItem(EXPENSE_KEY, JSON.stringify(items));
+}
+
+function currentMonthStr() {
+  var d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+
+function renderExpenses() {
+  var el = document.getElementById('expenseBody');
+  if (!el) return;
+  var items = loadExpenses();
+  var ym = currentMonthStr();
+  var thisMonth = items.filter(function(e) { return (e.date || '').slice(0, 7) === ym; });
+  var total = thisMonth.reduce(function(sum, e) { return sum + Number(e.amount || 0); }, 0);
+
+  var byCategory = {};
+  thisMonth.forEach(function(e) {
+    var cat = e.category || 'その他';
+    byCategory[cat] = (byCategory[cat] || 0) + Number(e.amount || 0);
+  });
+  var categoryHtml = Object.keys(byCategory).length === 0 ? '' :
+    '<div class="expense-category-list">' +
+      Object.keys(byCategory).sort(function(a, b) { return byCategory[b] - byCategory[a]; })
+        .map(function(cat) { return '<div class="expense-category-row"><span>' + escHtml(cat) + '</span><span>¥' + byCategory[cat].toLocaleString() + '</span></div>'; })
+        .join('') +
+    '</div>';
+
+  var recent = items.slice()
+    .sort(function(a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; })
+    .slice(0, 10);
+  var listHtml = recent.length === 0 ? '<div class="status-msg">支出はまだ登録されていません</div>' :
+    '<div class="expense-list">' +
+      recent.map(function(e) {
+        return '<div class="expense-item">' +
+          '<div class="expense-main">' +
+            '<span class="expense-date">' + escHtml(e.date) + '</span>' +
+            '<span class="expense-cat">' + escHtml(e.category || 'その他') + '</span>' +
+          '</div>' +
+          '<span class="expense-amount">¥' + Number(e.amount || 0).toLocaleString() + '</span>' +
+          '<button class="todo-del-btn" aria-label="支出を削除" onclick="deleteExpense(' + e.id + ')">✕</button>' +
+        '</div>';
+      }).join('') +
+    '</div>';
+
+  el.innerHTML = '<div class="expense-total">今月の合計：¥' + total.toLocaleString() + '</div>' + categoryHtml + listHtml;
+}
+
+function addExpense() {
+  var amountInput = document.getElementById('expenseAmountInput');
+  var categoryInput = document.getElementById('expenseCategoryInput');
+  var dateInput = document.getElementById('expenseDateInput');
+  var amount = Number(amountInput.value);
+  if (!amount || amount <= 0) return;
+  var items = loadExpenses();
+  items.push({
+    id: Date.now(), amount: amount,
+    category: categoryInput.value.trim() || 'その他',
+    date: dateInput.value || todayDateStr()
+  });
+  saveExpenses(items);
+  amountInput.value = '';
+  categoryInput.value = '';
+  dateInput.value = '';
+  renderExpenses();
+}
+
+function deleteExpense(id) {
+  var items = loadExpenses().filter(function(x) { return x.id !== id; });
+  saveExpenses(items);
+  renderExpenses();
 }
 
 // ========== 集中タイマー（ポモドーロ） ==========
@@ -2027,7 +2140,8 @@ function exportBackup() {
     dashboardQuickMemo: localStorage.getItem(QUICK_MEMO_KEY) || '',
     dashboardCountdowns: loadCountdowns(),
     dashboardHabits: loadHabits(),
-    dashboardBookmarks: loadBookmarks()
+    dashboardBookmarks: loadBookmarks(),
+    dashboardExpenses: loadExpenses()
   };
   var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   var url = URL.createObjectURL(blob);
@@ -2068,6 +2182,7 @@ function importBackup(event) {
       localStorage.setItem(COUNTDOWN_KEY, JSON.stringify(payload.dashboardCountdowns || []));
       localStorage.setItem(HABIT_KEY, JSON.stringify(payload.dashboardHabits || []));
       localStorage.setItem(BOOKMARK_KEY, JSON.stringify(payload.dashboardBookmarks || []));
+      localStorage.setItem(EXPENSE_KEY, JSON.stringify(payload.dashboardExpenses || []));
       statusEl.textContent = '復元しました。ページを再読み込みします…';
       statusEl.className = 'status-msg';
       setTimeout(function() { location.reload(); }, 800);
@@ -2698,6 +2813,7 @@ renderTodos();
 renderCountdowns();
 renderHabits();
 renderBookmarks();
+renderExpenses();
 renderPomodoro();
 renderLastSyncTime();
 loadQuickMemo();
