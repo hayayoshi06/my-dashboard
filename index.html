@@ -152,14 +152,22 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
 
 /* 習慣トラッカー */
 .habit-list { display: flex; flex-direction: column; gap: 8px; }
-.habit-item {
-  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
-  background: #f4f4f5; border-radius: 8px; border: 1px solid #e4e4e7;
-}
-.habit-item input[type="checkbox"] { width: 20px; height: 20px; flex-shrink: 0; accent-color: #3f3f46; }
-.habit-main { flex: 1; min-width: 0; }
+.habit-item { padding: 10px 12px; background: #f4f4f5; border-radius: 8px; border: 1px solid #e4e4e7; }
+.habit-row { display: flex; align-items: center; gap: 10px; }
+.habit-row input[type="checkbox"] { width: 20px; height: 20px; flex-shrink: 0; accent-color: #3f3f46; }
+.habit-main { flex: 1; min-width: 0; cursor: pointer; touch-action: manipulation; }
 .habit-title { font-size: 0.9em; }
 .habit-streak { font-size: 0.75em; color: #ea580c; margin-top: 2px; }
+.habit-note-input {
+  margin-top: 8px; width: 100%; padding: 6px 10px; border: 1.5px solid #d4d4d8;
+  border-radius: 6px; font-size: 0.82em; font-family: inherit; background: #ffffff; color: #18181b;
+}
+.habit-detail-list { display: flex; flex-direction: column; gap: 2px; max-height: 50vh; overflow-y: auto; }
+.habit-detail-row { display: flex; align-items: center; gap: 10px; padding: 6px 4px; font-size: 0.85em; border-bottom: 1px solid #f4f4f5; }
+.habit-detail-date { width: 44px; flex-shrink: 0; color: #71717a; }
+.habit-detail-mark { width: 18px; flex-shrink: 0; text-align: center; color: #d4d4d8; }
+.habit-detail-row.done .habit-detail-mark { color: #16a34a; font-weight: bold; }
+.habit-detail-note { flex: 1; min-width: 0; color: #52525b; word-break: break-all; }
 
 /* 集中タイマー（ポモドーロ） */
 .pomodoro-time { font-size: 2.2em; font-weight: bold; text-align: center; color: #3f3f46; letter-spacing: 0.02em; }
@@ -289,8 +297,8 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
 .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: none; align-items: flex-end; justify-content: center; z-index: 10; }
 .overlay.open { display: flex; }
 .settings-panel { background: #ffffff; width: 100%; max-width: 760px; border-radius: 16px 16px 0 0; padding: 20px 18px 28px; max-height: 85vh; overflow-y: auto; }
-#healthDetailOverlay, #weeklyForecastOverlay { align-items: center; padding: 16px; }
-#healthDetailOverlay .settings-panel, #weeklyForecastOverlay .settings-panel { border-radius: 16px; max-height: 80vh; }
+#healthDetailOverlay, #weeklyForecastOverlay, #habitDetailOverlay { align-items: center; padding: 16px; }
+#healthDetailOverlay .settings-panel, #weeklyForecastOverlay .settings-panel, #habitDetailOverlay .settings-panel { border-radius: 16px; max-height: 80vh; }
 .settings-panel h2 { font-size: 1.05em; margin-bottom: 14px; color: #18181b; }
 .field-group { margin-bottom: 16px; }
 .field-group label { display: block; font-size: 0.82em; font-weight: bold; color: #3f3f46; margin-bottom: 6px; }
@@ -644,6 +652,17 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
   </div>
 </div>
 
+<!-- 習慣トラッカー詳細（過去14日の振り返り） -->
+<div class="overlay" id="habitDetailOverlay" onclick="if(event.target===this) closeHabitDetail()">
+  <div class="settings-panel">
+    <h2 id="habitDetailTitle">詳細</h2>
+    <div id="habitDetailBody"></div>
+    <div class="settings-actions">
+      <button class="btn btn-secondary" onclick="closeHabitDetail()">閉じる</button>
+    </div>
+  </div>
+</div>
+
 <!-- 週間天気予報 -->
 <div class="overlay" id="weeklyForecastOverlay" onclick="if(event.target===this) closeWeeklyForecast()">
   <div class="settings-panel">
@@ -807,13 +826,35 @@ function deleteCountdown(id) {
 
 // ========== 習慣トラッカー ==========
 var HABIT_KEY = 'dashboardHabits';
+var habitNoteSyncTimer = null;
+
+// YYYY-MM-DD形式の日付文字列を返す（todayDateStrの任意日付版）
+function fmtDateYMD(d) {
+  var mm = String(d.getMonth() + 1).padStart(2, '0');
+  var dd = String(d.getDate()).padStart(2, '0');
+  return d.getFullYear() + '-' + mm + '-' + dd;
+}
 
 function loadHabits() {
+  var habits;
   try {
-    return JSON.parse(localStorage.getItem(HABIT_KEY)) || [];
+    habits = JSON.parse(localStorage.getItem(HABIT_KEY)) || [];
   } catch (e) {
-    return [];
+    habits = [];
   }
+  // 以前のバージョンは日付の配列（dates）だけを保存していたため、
+  // 日付→メモのオブジェクト（logs）形式に変換する（メモ機能の追加に伴う移行）
+  var migrated = false;
+  habits.forEach(function(h) {
+    if (!h.logs) {
+      h.logs = {};
+      (h.dates || []).forEach(function(d) { h.logs[d] = ''; });
+      delete h.dates;
+      migrated = true;
+    }
+  });
+  if (migrated) saveHabitsLocalOnly(habits);
+  return habits;
 }
 function saveHabitsLocalOnly(habits) {
   localStorage.setItem(HABIT_KEY, JSON.stringify(habits));
@@ -826,16 +867,13 @@ function saveHabits(habits) {
 // 今日を含めて何日連続で達成しているか。今日がまだ未チェックの場合は、
 // 昨日までの連続日数で表示する（今日分はこれからチェックできる、という見せ方にするため）
 function habitStreak(h) {
-  var doneSet = {};
-  (h.dates || []).forEach(function(d) { doneSet[d] = true; });
+  var logs = h.logs || {};
   var cursor = new Date();
-  if (!doneSet[todayDateStr()]) cursor.setDate(cursor.getDate() - 1);
+  if (!logs.hasOwnProperty(todayDateStr())) cursor.setDate(cursor.getDate() - 1);
   var streak = 0;
   while (true) {
-    var mm = String(cursor.getMonth() + 1).padStart(2, '0');
-    var dd = String(cursor.getDate()).padStart(2, '0');
-    var ds = cursor.getFullYear() + '-' + mm + '-' + dd;
-    if (!doneSet[ds]) break;
+    var ds = fmtDateYMD(cursor);
+    if (!logs.hasOwnProperty(ds)) break;
     streak++;
     cursor.setDate(cursor.getDate() - 1);
   }
@@ -852,14 +890,20 @@ function renderHabits() {
   }
   var today = todayDateStr();
   listEl.innerHTML = habits.map(function(h) {
-    var checked = (h.dates || []).indexOf(today) !== -1;
+    var checked = h.logs.hasOwnProperty(today);
+    var noteHtml = checked
+      ? '<input type="text" class="habit-note-input" placeholder="今日やったこと（任意）" value="' + escHtml(h.logs[today] || '') + '" aria-label="' + escHtml(h.title) + 'の今日のメモ" oninput="setHabitNote(' + h.id + ', this.value)">'
+      : '';
     return '<div class="habit-item">' +
-      '<input type="checkbox" ' + (checked ? 'checked' : '') + ' aria-label="' + escHtml(h.title) + 'を今日達成にする" onchange="toggleHabitToday(' + h.id + ')">' +
-      '<div class="habit-main">' +
-        '<div class="habit-title">' + escHtml(h.title) + '</div>' +
-        '<div class="habit-streak">🔥 ' + habitStreak(h) + '日連続</div>' +
+      '<div class="habit-row">' +
+        '<input type="checkbox" ' + (checked ? 'checked' : '') + ' aria-label="' + escHtml(h.title) + 'を今日達成にする" onchange="toggleHabitToday(' + h.id + ')">' +
+        '<div class="habit-main" onclick="openHabitDetail(' + h.id + ')">' +
+          '<div class="habit-title">' + escHtml(h.title) + '</div>' +
+          '<div class="habit-streak">🔥 ' + habitStreak(h) + '日連続</div>' +
+        '</div>' +
+        '<button class="todo-del-btn" aria-label="' + escHtml(h.title) + 'を削除" onclick="deleteHabit(' + h.id + ')">✕</button>' +
       '</div>' +
-      '<button class="todo-del-btn" aria-label="' + escHtml(h.title) + 'を削除" onclick="deleteHabit(' + h.id + ')">✕</button>' +
+      noteHtml +
     '</div>';
   }).join('');
 }
@@ -869,7 +913,7 @@ function addHabit() {
   var title = input.value.trim();
   if (!title) return;
   var habits = loadHabits();
-  habits.push({ id: Date.now(), title: title, dates: [] });
+  habits.push({ id: Date.now(), title: title, logs: {} });
   saveHabits(habits);
   input.value = '';
   renderHabits();
@@ -879,18 +923,61 @@ function toggleHabitToday(id) {
   var habits = loadHabits();
   var h = habits.find(function(x) { return x.id === id; });
   if (!h) return;
-  if (!h.dates) h.dates = [];
   var today = todayDateStr();
-  var idx = h.dates.indexOf(today);
-  if (idx === -1) h.dates.push(today); else h.dates.splice(idx, 1);
+  if (h.logs.hasOwnProperty(today)) delete h.logs[today];
+  else h.logs[today] = '';
   saveHabits(habits);
   renderHabits();
+}
+
+// 今日のメモを更新する。入力のたびに全体を再描画すると入力中のフォーカスが
+// 切れてしまうため、保存はローカルのみ即時に行い、クラウド同期は入力が止まってからまとめて行う
+function setHabitNote(id, text) {
+  var habits = loadHabits();
+  var h = habits.find(function(x) { return x.id === id; });
+  if (!h) return;
+  var today = todayDateStr();
+  if (!h.logs.hasOwnProperty(today)) return;
+  h.logs[today] = text;
+  saveHabitsLocalOnly(habits);
+  clearTimeout(habitNoteSyncTimer);
+  if (canSync()) syncDirty = true;
+  habitNoteSyncTimer = setTimeout(function() { pushSyncData(); }, 1200);
 }
 
 function deleteHabit(id) {
   var habits = loadHabits().filter(function(x) { return x.id !== id; });
   saveHabits(habits);
   renderHabits();
+}
+
+// 過去14日分の実施記録とメモを振り返れる一覧を表示する
+function openHabitDetail(id) {
+  var h = loadHabits().find(function(x) { return x.id === id; });
+  if (!h) return;
+  document.getElementById('habitDetailTitle').textContent = h.title + 'の振り返り（過去14日）';
+  var rows = [];
+  for (var i = 13; i >= 0; i--) {
+    var d = new Date();
+    d.setDate(d.getDate() - i);
+    rows.push(fmtDateYMD(d));
+  }
+  document.getElementById('habitDetailBody').innerHTML = '<div class="habit-detail-list">' +
+    rows.map(function(ds) {
+      var done = h.logs.hasOwnProperty(ds);
+      var note = done ? h.logs[ds] : '';
+      return '<div class="habit-detail-row' + (done ? ' done' : '') + '">' +
+        '<span class="habit-detail-date">' + formatShortDate(ds) + '</span>' +
+        '<span class="habit-detail-mark">' + (done ? '✓' : '―') + '</span>' +
+        '<span class="habit-detail-note">' + (note ? escHtml(note) : '') + '</span>' +
+      '</div>';
+    }).join('') +
+  '</div>';
+  document.getElementById('habitDetailOverlay').classList.add('open');
+}
+
+function closeHabitDetail() {
+  document.getElementById('habitDetailOverlay').classList.remove('open');
 }
 
 // ========== よく使うリンク（ブックマーク） ==========
