@@ -197,6 +197,30 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
 .expense-date { font-size: 0.75em; color: #71717a; }
 .expense-cat { font-size: 0.9em; }
 .expense-amount { font-size: 0.9em; font-weight: bold; color: #3f3f46; white-space: nowrap; }
+
+/* 買い物リスト */
+.shopping-list { display: flex; flex-direction: column; gap: 8px; }
+.shopping-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  background: #f4f4f5; border-radius: 8px; border: 1px solid #e4e4e7;
+}
+.shopping-item input[type="checkbox"] { width: 20px; height: 20px; flex-shrink: 0; accent-color: #3f3f46; }
+.shopping-text { flex: 1; min-width: 0; font-size: 0.9em; word-break: break-all; }
+.shopping-item.checked .shopping-text { text-decoration: line-through; color: #a1a1aa; }
+
+/* 宅配・荷物 */
+.package-list { display: flex; flex-direction: column; gap: 8px; }
+.package-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  background: #f4f4f5; border-radius: 8px; border: 1px solid #e4e4e7;
+}
+.package-item.arriving-today { border-left: 4px solid #d97706; background: #fffbeb; }
+.package-item input[type="checkbox"] { width: 20px; height: 20px; flex-shrink: 0; accent-color: #3f3f46; }
+.package-main { flex: 1; min-width: 0; }
+.package-title { font-size: 0.9em; }
+.package-date { font-size: 0.78em; color: #71717a; margin-top: 2px; }
+.package-date.today { color: #d97706; font-weight: bold; }
+.package-track-link { display: inline-block; font-size: 0.78em; color: #2563eb; margin-top: 4px; text-decoration: none; }
 .news-item .src { display: block; font-size: 0.75em; color: #3f3f46; margin-top: 4px; font-weight: bold; }
 
 /* カレンダーカード */
@@ -307,6 +331,11 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
   font-size: 0.9em; font-family: inherit; background: #f4f4f5; color: #18181b;
 }
 .field-hint { font-size: 0.75em; color: #a1a1aa; margin-top: 4px; line-height: 1.5; }
+.error-log-list { display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow-y: auto; margin-bottom: 10px; }
+.error-log-row { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.75em; padding: 6px 4px; border-bottom: 1px solid #f4f4f5; }
+.error-log-time { color: #a1a1aa; flex-shrink: 0; }
+.error-log-source { color: #b45309; font-weight: bold; flex-shrink: 0; }
+.error-log-message { color: #71717a; word-break: break-all; }
 .secret-input-row { display: flex; gap: 8px; }
 .secret-input-row input { flex: 1; }
 .secret-toggle-btn {
@@ -423,6 +452,18 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
       <div class="sync-last-time" id="syncLastTime" aria-live="polite"></div>
     </div>
 
+    <!-- 買い物リスト -->
+    <div class="card">
+      <div class="card-title">🛒 買い物リスト</div>
+      <div class="card-sub">TODOとは別の、買い物専用のシンプルなチェックリストです</div>
+      <div class="todo-add-row">
+        <input type="text" id="shoppingInput" placeholder="買うものを入力…">
+        <button class="btn btn-primary" onclick="addShoppingItem()">追加</button>
+      </div>
+      <div class="shopping-list" id="shoppingList" aria-live="polite"></div>
+      <button class="btn btn-secondary" style="margin-top:10px;" onclick="clearCheckedShoppingItems()">購入済みを一括削除</button>
+    </div>
+
     <!-- 集中タイマー（ポモドーロ） -->
     <div class="card">
       <div class="card-title">🍅 集中タイマー</div>
@@ -440,6 +481,18 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
         <button class="btn btn-primary" onclick="addCountdown()">追加</button>
       </div>
       <div class="countdown-list" id="countdownList" aria-live="polite"></div>
+    </div>
+
+    <!-- 記念日 -->
+    <div class="card">
+      <div class="card-title">🎂 記念日</div>
+      <div class="card-sub">誕生日・結婚記念日など、毎年繰り返す日付を登録します</div>
+      <div class="todo-add-row">
+        <input type="text" id="anniversaryTitleInput" placeholder="例：母の誕生日">
+        <input type="date" id="anniversaryDateInput">
+        <button class="btn btn-primary" onclick="addAnniversary()">追加</button>
+      </div>
+      <div class="countdown-list" id="anniversaryList" aria-live="polite"></div>
     </div>
 
     <!-- 習慣トラッカー -->
@@ -477,6 +530,22 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
         <button class="btn btn-primary" onclick="addExpense()">追加</button>
       </div>
       <div id="expenseBody" aria-live="polite"></div>
+    </div>
+
+    <!-- 宅配・荷物 -->
+    <div class="card">
+      <div class="card-title">📦 宅配・荷物の到着予定</div>
+      <div class="card-sub">配送業者・追跡番号・到着予定日を登録します</div>
+      <div class="todo-add-row">
+        <input type="text" id="packageCarrierInput" placeholder="配送業者（例：ヤマト運輸）">
+        <input type="text" id="packageTrackingInput" placeholder="追跡番号（任意）">
+      </div>
+      <div class="todo-add-row">
+        <input type="date" id="packageDateInput">
+        <input type="text" id="packageUrlInput" placeholder="追跡ページURL（任意）">
+        <button class="btn btn-primary" onclick="addPackage()">追加</button>
+      </div>
+      <div class="package-list" id="packageList" aria-live="polite"></div>
     </div>
 
     <!-- 健康データ -->
@@ -635,6 +704,17 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
     <input type="file" id="backupFileInput" accept="application/json" style="display:none" onchange="importBackup(event)">
     <div class="status-msg" id="backupStatus" aria-live="polite"></div>
 
+    <hr style="margin:18px 0; border:none; border-top:1px solid #e4e4e7;">
+
+    <div class="field-group">
+      <label>通信・同期の失敗ログ</label>
+      <div class="field-hint">
+        天気・ニュース・カレンダー・健康データ・スプレッドシート同期などの取得エラーを直近20件まで記録しています。原因調査にお使いください。
+      </div>
+    </div>
+    <div id="errorLogList" aria-live="polite"></div>
+    <button class="btn btn-secondary" onclick="clearErrorLog()">ログを消去</button>
+
     <div class="settings-actions">
       <button class="btn btn-secondary" onclick="closeSettings()">閉じる</button>
     </div>
@@ -711,6 +791,7 @@ function openSettings() {
   resetSecretVisibility('gClientId');
   resetSecretVisibility('gApiKey');
   renderPresetList();
+  renderErrorLog();
   document.getElementById('settingsOverlay').classList.add('open');
 }
 function closeSettings() {
@@ -822,6 +903,88 @@ function deleteCountdown(id) {
   var items = loadCountdowns().filter(function(x) { return x.id !== id; });
   saveCountdowns(items);
   renderCountdowns();
+}
+
+// ========== 記念日（誕生日・結婚記念日など、毎年繰り返す日付） ==========
+var ANNIVERSARY_KEY = 'dashboardAnniversaries';
+
+function loadAnniversaries() {
+  try {
+    return JSON.parse(localStorage.getItem(ANNIVERSARY_KEY)) || [];
+  } catch (e) {
+    return [];
+  }
+}
+function saveAnniversariesLocalOnly(items) {
+  localStorage.setItem(ANNIVERSARY_KEY, JSON.stringify(items));
+}
+function saveAnniversaries(items) {
+  saveAnniversariesLocalOnly(items);
+  pushSyncData();
+}
+
+// "MM-DD"形式から、今年のその日付が既に過ぎていれば来年の日付を返す
+function nextAnniversaryDate(monthDay) {
+  var today = new Date();
+  today.setHours(0, 0, 0, 0);
+  var year = today.getFullYear();
+  var candidate = new Date(year + '-' + monthDay + 'T00:00:00');
+  if (candidate < today) candidate = new Date((year + 1) + '-' + monthDay + 'T00:00:00');
+  return candidate;
+}
+
+function anniversaryDaysInfo(monthDay) {
+  var today = new Date();
+  today.setHours(0, 0, 0, 0);
+  var next = nextAnniversaryDate(monthDay);
+  var diffDays = Math.round((next - today) / 86400000);
+  if (diffDays === 0) return { label: '今日です！', cls: 'today' };
+  return { label: 'あと' + diffDays + '日', cls: diffDays <= 7 ? 'soon' : '' };
+}
+
+function renderAnniversaries() {
+  var listEl = document.getElementById('anniversaryList');
+  if (!listEl) return;
+  var items = loadAnniversaries().slice().sort(function(a, b) {
+    return nextAnniversaryDate(a.monthDay) - nextAnniversaryDate(b.monthDay);
+  });
+  if (items.length === 0) {
+    listEl.innerHTML = '<div class="status-msg">記念日はまだ登録されていません</div>';
+    return;
+  }
+  listEl.innerHTML = items.map(function(a) {
+    var info = anniversaryDaysInfo(a.monthDay);
+    var mm = parseInt(a.monthDay.slice(0, 2), 10);
+    var dd = parseInt(a.monthDay.slice(3, 5), 10);
+    return '<div class="countdown-item">' +
+      '<div class="countdown-main">' +
+        '<div class="countdown-title">' + escHtml(a.title) + '</div>' +
+        '<div class="countdown-date">毎年' + mm + '月' + dd + '日</div>' +
+      '</div>' +
+      '<div class="countdown-days ' + info.cls + '">' + info.label + '</div>' +
+      '<button class="todo-del-btn" aria-label="' + escHtml(a.title) + 'を削除" onclick="deleteAnniversary(' + a.id + ')">✕</button>' +
+    '</div>';
+  }).join('');
+}
+
+function addAnniversary() {
+  var titleInput = document.getElementById('anniversaryTitleInput');
+  var dateInput = document.getElementById('anniversaryDateInput');
+  var title = titleInput.value.trim();
+  var date = dateInput.value;
+  if (!title || !date) return;
+  var items = loadAnniversaries();
+  items.push({ id: Date.now(), title: title, monthDay: date.slice(5) });
+  saveAnniversaries(items);
+  titleInput.value = '';
+  dateInput.value = '';
+  renderAnniversaries();
+}
+
+function deleteAnniversary(id) {
+  var items = loadAnniversaries().filter(function(x) { return x.id !== id; });
+  saveAnniversaries(items);
+  renderAnniversaries();
 }
 
 // ========== 習慣トラッカー ==========
@@ -1138,6 +1301,160 @@ function deleteExpense(id) {
   saveExpenses(items);
   renderExpenses();
 }
+
+// ========== 宅配・荷物の到着予定 ==========
+var PACKAGE_KEY = 'dashboardPackages';
+
+function loadPackages() {
+  try {
+    return JSON.parse(localStorage.getItem(PACKAGE_KEY)) || [];
+  } catch (e) {
+    return [];
+  }
+}
+function savePackagesLocalOnly(items) {
+  localStorage.setItem(PACKAGE_KEY, JSON.stringify(items));
+}
+function savePackages(items) {
+  savePackagesLocalOnly(items);
+  pushSyncData();
+}
+
+function renderPackages() {
+  var listEl = document.getElementById('packageList');
+  if (!listEl) return;
+  var items = loadPackages().slice().sort(function(a, b) {
+    return (a.expectedDate || '9999-99-99') < (b.expectedDate || '9999-99-99') ? -1 : 1;
+  });
+  if (items.length === 0) {
+    listEl.innerHTML = '<div class="status-msg">荷物はまだ登録されていません</div>';
+    return;
+  }
+  var today = todayDateStr();
+  listEl.innerHTML = items.map(function(p) {
+    var isToday = !!p.expectedDate && p.expectedDate === today;
+    var dateLabel = isToday ? '今日届く' : (p.expectedDate || '到着予定日未定');
+    var linkHtml = (p.trackingUrl && isValidHttpUrl(p.trackingUrl))
+      ? '<a class="package-track-link" href="' + escHtml(p.trackingUrl) + '" target="_blank" rel="noopener noreferrer">追跡ページ</a>'
+      : '';
+    return '<div class="package-item' + (isToday ? ' arriving-today' : '') + '">' +
+      '<input type="checkbox" aria-label="' + escHtml(p.carrier) + 'の荷物を到着済みにする" onchange="markPackageArrived(' + p.id + ')">' +
+      '<div class="package-main">' +
+        '<div class="package-title">' + escHtml(p.carrier) + (p.trackingNumber ? '（' + escHtml(p.trackingNumber) + '）' : '') + '</div>' +
+        '<div class="package-date' + (isToday ? ' today' : '') + '">' + escHtml(dateLabel) + '</div>' +
+        linkHtml +
+      '</div>' +
+      '<button class="todo-del-btn" aria-label="' + escHtml(p.carrier) + 'を削除" onclick="deletePackage(' + p.id + ')">✕</button>' +
+    '</div>';
+  }).join('');
+}
+
+function addPackage() {
+  var carrierInput = document.getElementById('packageCarrierInput');
+  var trackingInput = document.getElementById('packageTrackingInput');
+  var dateInput = document.getElementById('packageDateInput');
+  var urlInput = document.getElementById('packageUrlInput');
+  var carrier = carrierInput.value.trim();
+  if (!carrier) return;
+  var url = urlInput.value.trim();
+  var items = loadPackages();
+  items.push({
+    id: Date.now(), carrier: carrier, trackingNumber: trackingInput.value.trim(),
+    expectedDate: dateInput.value || null,
+    trackingUrl: (url && isValidHttpUrl(url)) ? url : ''
+  });
+  savePackages(items);
+  carrierInput.value = '';
+  trackingInput.value = '';
+  dateInput.value = '';
+  urlInput.value = '';
+  renderPackages();
+}
+
+// 到着済みにチェックすると一覧から自動で消える（履歴として残す仕様ではないため、削除と同じ扱いにする）
+function markPackageArrived(id) {
+  var items = loadPackages().filter(function(x) { return x.id !== id; });
+  savePackages(items);
+  renderPackages();
+}
+
+function deletePackage(id) {
+  var items = loadPackages().filter(function(x) { return x.id !== id; });
+  savePackages(items);
+  renderPackages();
+}
+
+// ========== 買い物リスト ==========
+var SHOPPING_KEY = 'dashboardShoppingList';
+
+function loadShoppingItems() {
+  try {
+    return JSON.parse(localStorage.getItem(SHOPPING_KEY)) || [];
+  } catch (e) {
+    return [];
+  }
+}
+function saveShoppingItemsLocalOnly(items) {
+  localStorage.setItem(SHOPPING_KEY, JSON.stringify(items));
+}
+function saveShoppingItems(items) {
+  saveShoppingItemsLocalOnly(items);
+  pushSyncData();
+}
+
+// 未購入を上、購入済みを下にまとめる（追加順はそれぞれのグループ内で維持される）
+function renderShoppingList() {
+  var listEl = document.getElementById('shoppingList');
+  if (!listEl) return;
+  var items = loadShoppingItems();
+  if (items.length === 0) {
+    listEl.innerHTML = '<div class="status-msg">買い物リストは空です</div>';
+    return;
+  }
+  var sorted = items.slice().sort(function(a, b) { return (a.checked ? 1 : 0) - (b.checked ? 1 : 0); });
+  listEl.innerHTML = sorted.map(function(it) {
+    return '<div class="shopping-item' + (it.checked ? ' checked' : '') + '">' +
+      '<input type="checkbox" ' + (it.checked ? 'checked' : '') + ' aria-label="' + escHtml(it.text) + 'を購入済みにする" onchange="toggleShoppingItem(' + it.id + ')">' +
+      '<span class="shopping-text">' + escHtml(it.text) + '</span>' +
+      '<button class="todo-del-btn" aria-label="' + escHtml(it.text) + 'を削除" onclick="deleteShoppingItem(' + it.id + ')">✕</button>' +
+    '</div>';
+  }).join('');
+}
+
+function addShoppingItem() {
+  var input = document.getElementById('shoppingInput');
+  var text = input.value.trim();
+  if (!text) return;
+  var items = loadShoppingItems();
+  items.push({ id: Date.now(), text: text, checked: false });
+  saveShoppingItems(items);
+  input.value = '';
+  renderShoppingList();
+}
+
+function toggleShoppingItem(id) {
+  var items = loadShoppingItems();
+  var it = items.find(function(x) { return x.id === id; });
+  if (it) it.checked = !it.checked;
+  saveShoppingItems(items);
+  renderShoppingList();
+}
+
+function deleteShoppingItem(id) {
+  var items = loadShoppingItems().filter(function(x) { return x.id !== id; });
+  saveShoppingItems(items);
+  renderShoppingList();
+}
+
+function clearCheckedShoppingItems() {
+  var items = loadShoppingItems().filter(function(x) { return !x.checked; });
+  saveShoppingItems(items);
+  renderShoppingList();
+}
+
+document.getElementById('shoppingInput').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) addShoppingItem();
+});
 
 // ========== 集中タイマー（ポモドーロ） ==========
 // ページを開いている間だけ動く簡易タイマー（リロードすると止まる）。
@@ -1939,6 +2256,7 @@ async function renderWeather(lat, lon, placeName) {
     weeklyForecastCache = data.daily;
     hintEl.style.display = '';
   } catch (e) {
+    logAppError('天気', e.message || String(e));
     bodyEl.innerHTML = '<div class="status-msg error">天気の取得に失敗しました：' + e.message + '</div>' +
       '<button class="btn btn-secondary" style="margin-top:8px;" onclick="loadWeather()">再試行</button>';
   }
@@ -2114,6 +2432,7 @@ async function loadWorldNews() {
     }
     bodyEl.innerHTML = renderNewsList(items, loadReadNewsUrls());
   } catch (e) {
+    logAppError('世界情勢ニュース', e.message || String(e));
     bodyEl.innerHTML = '<div class="status-msg error">ニュースの取得に失敗しました：' + e.message + '</div>' +
       '<button class="btn btn-secondary" style="margin-top:8px;" onclick="loadWorldNews()">再試行</button>';
   }
@@ -2132,6 +2451,7 @@ async function loadAiNews() {
     }
     bodyEl.innerHTML = renderNewsList(items, loadReadNewsUrls());
   } catch (e) {
+    logAppError('AI関連ニュース', e.message || String(e));
     bodyEl.innerHTML = '<div class="status-msg error">記事の取得に失敗しました：' + e.message + '</div>' +
       '<button class="btn btn-secondary" style="margin-top:8px;" onclick="loadAiNews()">再試行</button>';
   }
@@ -2217,6 +2537,56 @@ function isMutedTitle(title, keywords) {
   return keywords.some(function(k) { return k && lower.indexOf(k) !== -1; });
 }
 
+// ========== 通信・同期の失敗ログ ==========
+var ERROR_LOG_KEY = 'dashboardErrorLog';
+var ERROR_LOG_MAX = 20;
+
+function loadErrorLog() {
+  try {
+    return JSON.parse(localStorage.getItem(ERROR_LOG_KEY)) || [];
+  } catch (e) {
+    return [];
+  }
+}
+
+// 天気・ニュース・カレンダー・健康データ・同期などの取得エラーを記録する。
+// ここで失敗しても画面表示には影響させたくないので、例外は握りつぶす
+function logAppError(source, message) {
+  try {
+    var logs = loadErrorLog();
+    logs.push({ time: new Date().toISOString(), source: source, message: String(message || '') });
+    if (logs.length > ERROR_LOG_MAX) logs = logs.slice(logs.length - ERROR_LOG_MAX);
+    localStorage.setItem(ERROR_LOG_KEY, JSON.stringify(logs));
+  } catch (e) {}
+}
+
+function renderErrorLog() {
+  var el = document.getElementById('errorLogList');
+  if (!el) return;
+  var logs = loadErrorLog().slice().reverse();
+  if (logs.length === 0) {
+    el.innerHTML = '<div class="status-msg">記録されたエラーはありません</div>';
+    return;
+  }
+  el.innerHTML = '<div class="error-log-list">' +
+    logs.map(function(log) {
+      var d = new Date(log.time);
+      var label = isNaN(d.getTime()) ? log.time : (d.getMonth() + 1) + '/' + d.getDate() + ' ' +
+        String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      return '<div class="error-log-row">' +
+        '<span class="error-log-time">' + escHtml(label) + '</span>' +
+        '<span class="error-log-source">' + escHtml(log.source) + '</span>' +
+        '<span class="error-log-message">' + escHtml(log.message) + '</span>' +
+      '</div>';
+    }).join('') +
+  '</div>';
+}
+
+function clearErrorLog() {
+  localStorage.removeItem(ERROR_LOG_KEY);
+  renderErrorLog();
+}
+
 // ========== バックアップ（書き出し／読み込み） ==========
 // アクセストークンは短時間で失効するため含めない
 function exportBackup() {
@@ -2228,7 +2598,10 @@ function exportBackup() {
     dashboardCountdowns: loadCountdowns(),
     dashboardHabits: loadHabits(),
     dashboardBookmarks: loadBookmarks(),
-    dashboardExpenses: loadExpenses()
+    dashboardExpenses: loadExpenses(),
+    dashboardAnniversaries: loadAnniversaries(),
+    dashboardPackages: loadPackages(),
+    dashboardShoppingList: loadShoppingItems()
   };
   var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   var url = URL.createObjectURL(blob);
@@ -2269,6 +2642,9 @@ function importBackup(event) {
       localStorage.setItem(COUNTDOWN_KEY, JSON.stringify(payload.dashboardCountdowns || []));
       localStorage.setItem(HABIT_KEY, JSON.stringify(payload.dashboardHabits || []));
       localStorage.setItem(BOOKMARK_KEY, JSON.stringify(payload.dashboardBookmarks || []));
+      localStorage.setItem(ANNIVERSARY_KEY, JSON.stringify(payload.dashboardAnniversaries || []));
+      localStorage.setItem(PACKAGE_KEY, JSON.stringify(payload.dashboardPackages || []));
+      localStorage.setItem(SHOPPING_KEY, JSON.stringify(payload.dashboardShoppingList || []));
       localStorage.setItem(EXPENSE_KEY, JSON.stringify(payload.dashboardExpenses || []));
       statusEl.textContent = '復元しました。ページを再読み込みします…';
       statusEl.className = 'status-msg';
@@ -2464,6 +2840,7 @@ async function loadTodayEvents() {
         '<button class="btn btn-primary" style="margin-top:8px;" onclick="connectGoogle()">Googleカレンダーに再接続</button>';
       return;
     }
+    logAppError('Googleカレンダー', e.message || JSON.stringify(e));
     bodyEl.innerHTML = '<div class="status-msg error">予定の取得に失敗しました：' + (e.message || JSON.stringify(e)) + '</div>';
   }
 }
@@ -2527,6 +2904,7 @@ async function loadHealthData() {
         '<button class="btn btn-primary" style="margin-top:8px;" onclick="connectGoogle()">Googleに再接続</button>';
       return;
     }
+    logAppError('健康データ', e.message || JSON.stringify(e));
     bodyEl.innerHTML = '<div class="status-msg error">健康データの取得に失敗しました：' + (e.message || JSON.stringify(e)) + '</div>' +
       '<button class="btn btn-secondary" style="margin-top:8px;" onclick="loadHealthData()">再試行</button>';
   }
@@ -2588,12 +2966,14 @@ function handleSyncError(e) {
   var code = (e && e.status) || (errObj && errObj.code);
   if (code === 401 || code === 403) {
     clearCachedToken();
+    logAppError('スプレッドシート同期', '権限不足または認証切れ');
     setSyncErrorWithRetry(
       '同期の権限が不足しているか認証が切れています。「設定」を閉じてから「Googleカレンダーに接続」を押し、再認証してください',
       'connectGoogle()', 'Googleに再接続'
     );
     return;
   }
+  logAppError('スプレッドシート同期', e.message || JSON.stringify(e));
   setSyncErrorWithRetry('同期に失敗しました：' + (e.message || JSON.stringify(e)), 'retrySync()', '再試行');
 }
 
@@ -2650,11 +3030,17 @@ async function pullSyncData() {
     saveCountdownsLocalOnly(data.countdowns || []);
     saveHabitsLocalOnly(data.habits || []);
     saveBookmarksLocalOnly(data.bookmarks || []);
+    saveAnniversariesLocalOnly(data.anniversaries || []);
+    savePackagesLocalOnly(data.packages || []);
+    saveShoppingItemsLocalOnly(data.shoppingList || []);
     renderTodos();
     loadQuickMemo();
     renderCountdowns();
     renderHabits();
     renderBookmarks();
+    renderAnniversaries();
+    renderPackages();
+    renderShoppingList();
     setSyncStatus('他の端末のデータと同期しました');
     recordSyncSuccess();
     await applyAtlasInbox();
@@ -2676,6 +3062,9 @@ async function pushSyncData() {
       countdowns: loadCountdowns(),
       habits: loadHabits(),
       bookmarks: loadBookmarks(),
+      anniversaries: loadAnniversaries(),
+      packages: loadPackages(),
+      shoppingList: loadShoppingItems(),
       updatedAt: new Date().toISOString()
     });
     await gapi.client.sheets.spreadsheets.values.update({
@@ -2898,9 +3287,12 @@ purgeOldCompletedTodos();
 document.getElementById('todoSortMode').value = loadTodoSortMode();
 renderTodos();
 renderCountdowns();
+renderAnniversaries();
 renderHabits();
 renderBookmarks();
 renderExpenses();
+renderPackages();
+renderShoppingList();
 renderPomodoro();
 renderLastSyncTime();
 loadQuickMemo();
