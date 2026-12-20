@@ -942,6 +942,14 @@ function anniversaryDaysInfo(monthDay) {
   return { label: 'あと' + diffDays + '日', cls: diffDays <= 7 ? 'soon' : '' };
 }
 
+// 記念日の一覧は件数が増えがちなので、折りたたみ表示にする（既定は折りたたみ）
+var anniversarySectionCollapsed = true;
+
+function toggleAnniversarySection() {
+  anniversarySectionCollapsed = !anniversarySectionCollapsed;
+  renderAnniversaries();
+}
+
 function renderAnniversaries() {
   var listEl = document.getElementById('anniversaryList');
   if (!listEl) return;
@@ -952,7 +960,16 @@ function renderAnniversaries() {
     listEl.innerHTML = '<div class="status-msg">記念日はまだ登録されていません</div>';
     return;
   }
-  listEl.innerHTML = items.map(function(a) {
+  var arrow = anniversarySectionCollapsed ? '▶' : '▼';
+  var titleHtml = '<div class="todo-group-title" onclick="toggleAnniversarySection()">' +
+    '記念日一覧 <span class="todo-group-arrow">' + arrow + '</span>' +
+    ' <span class="todo-group-count">' + items.length + '件</span>' +
+  '</div>';
+  if (anniversarySectionCollapsed) {
+    listEl.innerHTML = titleHtml;
+    return;
+  }
+  listEl.innerHTML = titleHtml + items.map(function(a) {
     var info = anniversaryDaysInfo(a.monthDay);
     var mm = parseInt(a.monthDay.slice(0, 2), 10);
     var dd = parseInt(a.monthDay.slice(3, 5), 10);
@@ -978,6 +995,7 @@ function addAnniversary() {
   saveAnniversaries(items);
   titleInput.value = '';
   dateInput.value = '';
+  anniversarySectionCollapsed = false; // 追加した記念日がすぐ見えるよう、追加時は開いた状態にする
   renderAnniversaries();
 }
 
