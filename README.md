@@ -165,6 +165,7 @@ function cleanupOldHealthRows(sheet) {
     var cellValue = dateColumn[i][0];
     var isDateObj = Object.prototype.toString.call(cellValue) === '[object Date]';
     var dateStr = isDateObj ? Utilities.formatDate(cellValue, 'Asia/Tokyo', 'yyyy-MM-dd') : String(cellValue);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) continue; // 日付が空欄・不明な行は消さない
     if (dateStr < cutoffStr) rowsToDelete.push(i + 2); // 1行目はヘッダーなので+2
   }
   // 上から削除すると行番号がずれるため、下の行から順に削除する
