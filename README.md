@@ -137,12 +137,38 @@ function doPost(e) {
       sheet.appendRow(newRowValues);
     }
 
+    cleanupOldHealthRows(sheet);
+
     return ContentService.createTextOutput(JSON.stringify({ status: 'ok' }))
       .setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
     return ContentService.createTextOutput(JSON.stringify({ error: err.message }))
       .setMimeType(ContentService.MimeType.JSON);
   }
+}
+
+// 直近1ヶ月（30日）より古い行を削除する。健康データの送信のたびに呼ばれるため、
+// 専用のトリガーを別途設定しなくてもシートが際限なく増え続けるのを防げる
+var HEALTH_DATA_RETENTION_DAYS = 30;
+
+function cleanupOldHealthRows(sheet) {
+  var lastRow = sheet.getLastRow();
+  if (lastRow <= 1) return;
+
+  var cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - HEALTH_DATA_RETENTION_DAYS);
+  var cutoffStr = Utilities.formatDate(cutoff, 'Asia/Tokyo', 'yyyy-MM-dd');
+
+  var dateColumn = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+  var rowsToDelete = [];
+  for (var i = 0; i < dateColumn.length; i++) {
+    var cellValue = dateColumn[i][0];
+    var isDateObj = Object.prototype.toString.call(cellValue) === '[object Date]';
+    var dateStr = isDateObj ? Utilities.formatDate(cellValue, 'Asia/Tokyo', 'yyyy-MM-dd') : String(cellValue);
+    if (dateStr < cutoffStr) rowsToDelete.push(i + 2); // 1行目はヘッダーなので+2
+  }
+  // 上から削除すると行番号がずれるため、下の行から順に削除する
+  rowsToDelete.reverse().forEach(function(rowNum) { sheet.deleteRow(rowNum); });
 }
 ```
 
