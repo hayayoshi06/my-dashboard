@@ -317,6 +317,19 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
 .status-msg { font-size: 0.85em; color: #71717a; padding: 8px 0; }
 .status-msg.error { color: #dc2626; }
 
+/* 起動時のGoogleログイン画面 */
+.login-gate { position: fixed; inset: 0; z-index: 30; background: #f4f4f5; display: none; align-items: center; justify-content: center; padding: 20px; overflow-y: auto; }
+.login-gate.open { display: flex; }
+body.login-gate-open { overflow: hidden; }
+.login-gate-panel { width: 100%; max-width: 360px; text-align: center; }
+.login-gate-panel h2 { font-size: 1.2em; margin-bottom: 8px; }
+.login-gate-panel p { font-size: 0.85em; color: #52525b; line-height: 1.6; margin-bottom: 18px; }
+.login-gate-panel .btn-primary { width: 100%; padding: 14px; font-size: 1em; }
+.login-gate-panel .btn-primary:disabled { opacity: 0.5; cursor: default; }
+.login-gate-panel .status-msg { min-height: 1.5em; margin: 10px 0; }
+.login-gate-skip { background: none; border: none; color: #52525b; font-size: 0.82em; font-family: inherit; text-decoration: underline; cursor: pointer; padding: 10px; }
+.login-gate-panel .field-hint { color: #71717a; }
+
 /* 設定パネル */
 .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: none; align-items: flex-end; justify-content: center; z-index: 10; }
 .overlay.open { display: flex; }
@@ -367,6 +380,18 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
 </style>
 </head>
 <body>
+
+<!-- 起動時のGoogleログイン画面（認証が切れているときだけ表示） -->
+<div class="login-gate" id="loginGate" role="dialog" aria-modal="true" aria-labelledby="loginGateTitle">
+  <div class="login-gate-panel">
+    <h2 id="loginGateTitle">マイダッシュボード</h2>
+    <p>Googleにログインすると、予定・健康データ・TODOの同期が使えます</p>
+    <button class="btn btn-primary" id="loginGateBtn" onclick="connectGoogle()" disabled>準備中…</button>
+    <div class="status-msg" id="loginGateStatus" aria-live="polite"></div>
+    <button class="login-gate-skip" onclick="skipLoginGate()">ログインせずに開く</button>
+    <div class="field-hint">ログインせずに入力した内容は同期されず、次にログインしたときに消えることがあります</div>
+  </div>
+</div>
 
 <div class="header">
   <div>
@@ -2476,7 +2501,6 @@ async function loadAiNews() {
 }
 
 // ========== Googleカレンダー連携 ==========
-var gTokenClient = null;
 var gapiInited = false;
 var gisInited = false;
 
@@ -2499,6 +2523,74 @@ function getValidCachedToken() {
 
 function clearCachedToken() {
   localStorage.removeItem(GOOGLE_TOKEN_KEY);
+}
+
+// ログイン済みのアカウント。次回のログイン時に渡し、アカウント選択を省くために使う
+var GOOGLE_EMAIL_KEY = 'dashboardGoogleEmail';
+
+function rememberGoogleAccount() {
+  gapi.client.calendar.calendars.get({ calendarId: 'primary' }).then(function(resp) {
+    if (resp.result.id) localStorage.setItem(GOOGLE_EMAIL_KEY, resp.result.id);
+  }, function() {});
+}
+
+// ========== 起動時のログイン画面 ==========
+var loginGateSkipped = false;
+var loginGateTimer = null;
+
+function isLoginGateOpen() {
+  return document.getElementById('loginGate').classList.contains('open');
+}
+
+function setLoginGateOpen(open) {
+  document.getElementById('loginGate').classList.toggle('open', open);
+  document.body.classList.toggle('login-gate-open', open);
+  document.querySelector('.header').inert = open;
+  document.querySelector('.container').inert = open;
+  if (!open) clearInterval(loginGateTimer);
+}
+
+function setLoginGateStatus(text, isError) {
+  var el = document.getElementById('loginGateStatus');
+  el.textContent = text;
+  el.className = isError ? 'status-msg error' : 'status-msg';
+}
+
+function isGoogleReady() {
+  return gapiInited && !!(window.google && google.accounts && google.accounts.oauth2);
+}
+
+// 認証が切れているときだけログイン画面を出す。Googleのログイン画面はタップをきっかけに
+// 開かないとブラウザにブロックされるため、自動では開かずボタンを押してもらう
+function showLoginGateIfNeeded() {
+  var s = loadSettings();
+  if (loginGateSkipped || isLoginGateOpen()) return;
+  if (!s.googleClientId || !s.googleApiKey || getValidCachedToken()) return;
+
+  var btn = document.getElementById('loginGateBtn');
+  var startedAt = Date.now();
+  function refresh() {
+    var ready = isGoogleReady();
+    btn.disabled = !ready;
+    btn.textContent = ready ? 'Googleでログイン' : '準備中…';
+    if (ready) {
+      clearInterval(loginGateTimer);
+      setLoginGateStatus('');
+      btn.focus();
+    } else if (Date.now() - startedAt > 15000) {
+      setLoginGateStatus('Googleに接続できません。通信状況を確認して、開き直してください', true);
+    }
+  }
+  setLoginGateStatus('');
+  setLoginGateOpen(true);
+  clearInterval(loginGateTimer);
+  loginGateTimer = setInterval(refresh, 300);
+  refresh();
+}
+
+function skipLoginGate() {
+  loginGateSkipped = true;
+  setLoginGateOpen(false);
 }
 
 function saveGoogleSettings() {
@@ -2736,23 +2828,40 @@ function connectGoogle() {
     return;
   }
 
-  if (!gTokenClient) {
-    gTokenClient = google.accounts.oauth2.initTokenClient({
-      client_id: s.googleClientId,
-      scope: 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/spreadsheets',
-      callback: function(resp) {
-        if (resp.error) {
-          bodyEl.innerHTML = '<div class="status-msg error">認証に失敗しました：' + resp.error + '</div>';
-          return;
-        }
-        saveAccessToken(resp);
-        loadTodayEvents();
-        loadHealthData();
-        pullSyncData();
-      }
-    });
+  function showLoginError(message) {
+    if (isLoginGateOpen()) {
+      setLoginGateStatus(message, true);
+      return;
+    }
+    bodyEl.innerHTML = '<div class="status-msg error">' + escHtml(message) + '</div>' +
+      '<button class="btn btn-primary" style="margin-top:8px;" onclick="connectGoogle()">Googleカレンダーに接続</button>';
   }
-  gTokenClient.requestAccessToken();
+
+  if (isLoginGateOpen()) setLoginGateStatus('Googleのログイン画面を開いています…');
+  google.accounts.oauth2.initTokenClient({
+    client_id: s.googleClientId,
+    scope: 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/spreadsheets',
+    prompt: '', // 許可済みなら、同意画面を毎回は出さない
+    login_hint: localStorage.getItem(GOOGLE_EMAIL_KEY) || undefined,
+    callback: function(resp) {
+      if (resp.error) {
+        showLoginError('ログインできませんでした：' + resp.error);
+        return;
+      }
+      saveAccessToken(resp);
+      gapi.client.setToken({ access_token: resp.access_token });
+      setLoginGateOpen(false);
+      rememberGoogleAccount();
+      loadTodayEvents();
+      loadHealthData();
+      pullSyncData();
+    },
+    error_callback: function(err) {
+      showLoginError(err && err.type === 'popup_closed'
+        ? 'ログインが完了していません。もう一度お試しください'
+        : 'ログイン画面を開けませんでした。ポップアップがブロックされていないか確認してください');
+    }
+  }).requestAccessToken();
 }
 
 // 設定で選択されたカレンダー（未選択ならprimaryのみ）
@@ -3158,7 +3267,9 @@ async function applyAtlasInbox() {
 
 // アプリやタブに戻ってきた時は、他の端末やアトラスの変更を取り込む
 document.addEventListener('visibilitychange', function() {
-  if (document.visibilityState === 'visible') pullSyncData();
+  if (document.visibilityState !== 'visible') return;
+  if (editingTodoId === null) showLoginGateIfNeeded();
+  if (!isLoginGateOpen()) pullSyncData();
 });
 
 // 開いている間も、アトラスが追加したTODOが1分以内に表示されるようにする
@@ -3301,6 +3412,7 @@ function escHtml(str) {
 }
 
 // ========== 初期化 ==========
+showLoginGateIfNeeded();
 purgeOldCompletedTodos();
 document.getElementById('todoSortMode').value = loadTodoSortMode();
 renderTodos();
