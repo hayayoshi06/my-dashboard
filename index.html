@@ -27,12 +27,23 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
 .container { max-width: 760px; margin: 0 auto; padding: 14px; display: grid; gap: 12px; }
 .row-2col { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .row-2col .card { margin: 0; min-height: 300px; }
+.cards-flow { min-width: 0; }
 .cards-flow .card { margin-bottom: 12px; }
 .cards-flow .card:last-child { margin-bottom: 0; }
 
 .card { background: #ffffff; border-radius: 14px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid #e4e4e7; }
 .card-title { font-size: 0.95em; font-weight: bold; color: #3f3f46; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
 .card-sub { font-size: 0.78em; color: #71717a; margin-top: -4px; margin-bottom: 10px; }
+
+/* カードの折りたたみ */
+.fold-title { cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.fold-arrow { font-size: 0.8em; color: #71717a; margin-left: auto; flex-shrink: 0; }
+.fold-name { flex-shrink: 0; }
+.fold-summary { font-size: 0.85em; font-weight: normal; color: #71717a; min-width: 0; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fold-summary.warn { color: #b45309; font-weight: bold; }
+.card.folded { padding: 13px 16px; }
+.card.folded .card-title { margin-bottom: 0; }
+.card.folded .fold-body { display: none; }
 
 /* TODOリストカード */
 .todo-add-row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
@@ -170,8 +181,6 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
 .habit-detail-note { flex: 1; min-width: 0; color: #52525b; word-break: break-all; }
 
 /* 体づくりプラン */
-.fitness-toggle { cursor: pointer; user-select: none; touch-action: manipulation; margin-bottom: 0; }
-.fitness-body { margin-top: 12px; }
 .fitness-section { margin-top: 14px; padding-top: 12px; border-top: 1px solid #e4e4e7; }
 .fitness-label { display: block; font-size: 0.82em; font-weight: bold; color: #3f3f46; margin: 10px 0 6px; }
 .fitness-times { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
@@ -479,7 +488,7 @@ body.login-gate-open { overflow: hidden; }
 
   <div class="cards-flow">
     <!-- TODOリスト -->
-    <div class="card">
+    <div class="card" data-fold="todo">
       <div class="card-title">✅ TODOリスト</div>
       <div class="todo-add-row">
         <input type="text" id="todoInput" placeholder="やることを入力…">
@@ -522,7 +531,7 @@ body.login-gate-open { overflow: hidden; }
     </div>
 
     <!-- 買い物リスト -->
-    <div class="card">
+    <div class="card" data-fold="shopping">
       <div class="card-title">🛒 買い物リスト</div>
       <div class="card-sub">TODOとは別の、買い物専用のシンプルなチェックリストです</div>
       <div class="todo-add-row">
@@ -534,14 +543,14 @@ body.login-gate-open { overflow: hidden; }
     </div>
 
     <!-- 集中タイマー（ポモドーロ） -->
-    <div class="card">
+    <div class="card" data-fold="pomodoro">
       <div class="card-title">🍅 集中タイマー</div>
       <div class="card-sub">25分作業・5分休憩を繰り返します</div>
       <div id="pomodoroBody" aria-live="polite"></div>
     </div>
 
     <!-- カウントダウン -->
-    <div class="card">
+    <div class="card" data-fold="countdown">
       <div class="card-title">⏳ カウントダウン</div>
       <div class="card-sub">試験日・旅行・締め切りなど、目標日までの残り日数を表示します</div>
       <div class="todo-add-row">
@@ -553,7 +562,7 @@ body.login-gate-open { overflow: hidden; }
     </div>
 
     <!-- 記念日 -->
-    <div class="card">
+    <div class="card" data-fold="anniversary">
       <div class="card-title">🎂 記念日</div>
       <div class="card-sub">誕生日・結婚記念日など、毎年繰り返す日付を登録します</div>
       <div class="todo-add-row">
@@ -565,7 +574,7 @@ body.login-gate-open { overflow: hidden; }
     </div>
 
     <!-- 習慣トラッカー -->
-    <div class="card">
+    <div class="card" data-fold="habit">
       <div class="card-title">🔥 習慣トラッカー</div>
       <div class="card-sub">毎日続けたい習慣をチェックして、連続達成日数を記録します</div>
       <div class="todo-add-row">
@@ -576,7 +585,7 @@ body.login-gate-open { overflow: hidden; }
     </div>
 
     <!-- よく使うリンク -->
-    <div class="card">
+    <div class="card" data-fold="bookmark">
       <div class="card-title">🔗 よく使うリンク</div>
       <div class="card-sub">よく開くサイトをワンタップで開けるようにします</div>
       <div class="todo-add-row">
@@ -589,7 +598,7 @@ body.login-gate-open { overflow: hidden; }
     </div>
 
     <!-- 簡易家計簿 -->
-    <div class="card">
+    <div class="card" data-fold="expense">
       <div class="card-title">💰 簡易家計簿</div>
       <div class="card-sub">支出を記録して、今月の合計とカテゴリ別の内訳を確認できます</div>
       <div class="todo-add-row">
@@ -602,7 +611,7 @@ body.login-gate-open { overflow: hidden; }
     </div>
 
     <!-- 宅配・荷物 -->
-    <div class="card">
+    <div class="card" data-fold="package">
       <div class="card-title">📦 宅配・荷物の到着予定</div>
       <div class="card-sub">配送業者・追跡番号・到着予定日を登録します</div>
       <div class="todo-add-row">
@@ -618,9 +627,9 @@ body.login-gate-open { overflow: hidden; }
     </div>
 
     <!-- 体づくりプラン -->
-    <div class="card">
-      <div class="card-title fitness-toggle" onclick="toggleFitnessCard()">🏃 体づくりプラン <span class="todo-group-arrow" id="fitnessArrow">▶</span></div>
-      <div class="fitness-body" id="fitnessCardBody" style="display:none;">
+    <div class="card" data-fold="fitness">
+      <div class="card-title">🏃 体づくりプラン</div>
+      <div>
         <div class="todo-add-row">
           <input type="date" id="fitnessDateInput" aria-label="測った日">
           <input type="number" id="fitnessWeightInput" placeholder="体重 kg" min="20" max="300" step="0.1" inputmode="decimal" aria-label="体重（kg）">
@@ -659,28 +668,28 @@ body.login-gate-open { overflow: hidden; }
     </div>
 
     <!-- 健康データ -->
-    <div class="card">
+    <div class="card" data-fold="health">
       <div class="card-title">🩺 健康データ</div>
       <div class="card-sub">iPhoneショートカットで自動送信されたヘルスケアデータ</div>
       <div id="healthBody" aria-live="polite"><div class="status-msg">設定からスプレッドシートIDを登録してください</div></div>
     </div>
 
     <!-- 世界情勢 -->
-    <div class="card">
+    <div class="card" data-fold="worldnews">
       <div class="card-title">🌍 世界情勢（ニュース見出し）</div>
       <div class="card-sub">Google ニュース（国際）</div>
       <div id="worldNewsBody" aria-live="polite"><div class="status-msg">読み込み中…</div></div>
     </div>
 
     <!-- AI情報 -->
-    <div class="card">
+    <div class="card" data-fold="ainews">
       <div class="card-title">🤖 AI関連ニュース</div>
       <div class="card-sub">Google ニュース（「AI」検索）</div>
       <div id="aiNewsBody" aria-live="polite"><div class="status-msg">読み込み中…</div></div>
     </div>
 
     <!-- クイックメモ -->
-    <div class="card">
+    <div class="card" data-fold="memo">
       <div class="card-title">📝 クイックメモ</div>
       <div class="card-sub">買い物リストやちょっとした思いつきを自由に書けるメモ欄です</div>
       <textarea id="quickMemoInput" class="quick-memo-textarea" placeholder="ここに自由にメモできます…" oninput="saveQuickMemo()"></textarea>
@@ -689,7 +698,7 @@ body.login-gate-open { overflow: hidden; }
     </div>
 
     <!-- 改善アイデア -->
-    <div class="card">
+    <div class="card" data-fold="ideas">
       <div class="card-title">💡 改善アイデア</div>
       <div class="card-sub">Claudeが週次でこのダッシュボードを見直して提案します</div>
       <div id="ideasBody" aria-live="polite"><div class="status-msg">読み込み中…</div></div>
@@ -1068,8 +1077,8 @@ function anniversaryDaysInfo(monthDay) {
   return { label: 'あと' + diffDays + '日', cls: diffDays <= 7 ? 'soon' : '' };
 }
 
-// 記念日の一覧は件数が増えがちなので、折りたたみ表示にする（既定は折りたたみ）
-var anniversarySectionCollapsed = true;
+// 記念日の一覧は件数が増えがちなので、折りたためるようにする
+var anniversarySectionCollapsed = false; // カード自体を畳めるため、中の一覧は開いておく
 
 function toggleAnniversarySection() {
   anniversarySectionCollapsed = !anniversarySectionCollapsed;
@@ -1322,12 +1331,8 @@ function renderFitness() {
   renderFitnessMeasures(loadFitness());
 }
 
-function toggleFitnessCard() {
-  var el = document.getElementById('fitnessCardBody');
-  var open = el.style.display === 'none';
-  el.style.display = open ? '' : 'none';
-  document.getElementById('fitnessArrow').textContent = open ? '▼' : '▶';
-  if (!open) return;
+// カードを開いた時に、対象の月を決めて入力欄に読み込む
+function openFitnessForm() {
   var monthInput = document.getElementById('fitnessMonthInput');
   if (!monthInput.value) {
     // 月末は翌月の予定を作ることが多いため、25日以降は翌月を初期値にする
@@ -4141,7 +4146,118 @@ function escHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+// ========== カードの折りたたみ ==========
+// 開閉の状態は画面の広さに合わせて端末ごとに変えられるよう、クラウド同期はしない
+var CARD_FOLD_KEY = 'dashboardOpenCards';
+var CARD_OPEN_DEFAULT = { todo: true, health: true };
+
+function loadOpenCards() {
+  try {
+    return JSON.parse(localStorage.getItem(CARD_FOLD_KEY)) || {};
+  } catch (e) {
+    return {};
+  }
+}
+
+// 畳んでいる間も見落とさないよう、見出しの横に出す短い要約。{text, warn} または null を返す
+function cardSummary(key, bodyEl) {
+  var today = todayDateStr();
+  var hasError = Array.prototype.some.call(bodyEl.querySelectorAll('.status-msg.error'), function(el) { return el.textContent.trim(); });
+  if (hasError) return { text: '⚠️ エラーあり', warn: true };
+  function nearest(items, infoOf) {
+    var info = items.length ? infoOf(items[0]) : null;
+    return info ? { text: info.label + ' ' + items[0].title, warn: info.cls === 'today' || info.cls === 'soon' } : null;
+  }
+  if (key === 'todo') {
+    var todos = loadTodos().filter(function(t) { return !t.completedAt; });
+    var due = todos.filter(function(t) { return t.dueDate && t.dueDate <= today; }).length;
+    if (due) return { text: '今日まで・期限切れ ' + due + '件', warn: true };
+    return todos.length ? { text: todos.length + '件' } : null;
+  }
+  if (key === 'shopping') {
+    var left = loadShoppingItems().filter(function(x) { return !x.checked; }).length;
+    return left ? { text: left + '件' } : null;
+  }
+  if (key === 'pomodoro') {
+    if (pomodoroState.mode === 'idle') return null;
+    return { text: (pomodoroState.mode === 'work' ? '作業中 ' : '休憩中 ') + pomodoroTimeLabel(pomodoroState.remainingSec), warn: true };
+  }
+  if (key === 'countdown') {
+    return nearest(loadCountdowns().filter(function(c) { return c.targetDate >= today; })
+      .sort(function(a, b) { return a.targetDate < b.targetDate ? -1 : 1; }), function(c) { return countdownDaysInfo(c.targetDate); });
+  }
+  if (key === 'anniversary') {
+    return nearest(loadAnniversaries().sort(function(a, b) { return nextAnniversaryDate(a.monthDay) - nextAnniversaryDate(b.monthDay); }),
+      function(a) { return anniversaryDaysInfo(a.monthDay); });
+  }
+  if (key === 'habit') {
+    var habits = loadHabits();
+    var done = habits.filter(function(h) { return h.logs.hasOwnProperty(today); }).length;
+    return habits.length ? { text: '今日 ' + done + '/' + habits.length } : null;
+  }
+  if (key === 'package') {
+    var packages = loadPackages();
+    if (packages.some(function(p) { return p.expectedDate === today; })) return { text: '今日届く', warn: true };
+    return packages.length ? { text: packages.length + '件' } : null;
+  }
+  if (key === 'ideas') {
+    var ideas = bodyEl.querySelectorAll('.idea-item:not(.idea-item-done)').length;
+    return ideas ? { text: ideas + '件' } : null;
+  }
+  return null;
+}
+
+function setupCardFolding() {
+  var openCards = loadOpenCards();
+  document.querySelectorAll('.card[data-fold]').forEach(function(card) {
+    var key = card.getAttribute('data-fold');
+    var titleEl = card.querySelector('.card-title');
+    var bodyEl = document.createElement('div');
+    bodyEl.className = 'fold-body';
+    while (titleEl.nextSibling) bodyEl.appendChild(titleEl.nextSibling);
+    card.appendChild(bodyEl);
+
+    titleEl.innerHTML = '<span class="fold-name">' + titleEl.innerHTML + '</span><span class="fold-summary"></span><span class="fold-arrow" aria-hidden="true"></span>';
+    titleEl.classList.add('fold-title');
+    titleEl.setAttribute('role', 'button');
+    titleEl.tabIndex = 0;
+    var summaryEl = titleEl.querySelector('.fold-summary');
+
+    function updateSummary() {
+      var info = card.classList.contains('folded') ? cardSummary(key, bodyEl) : null;
+      summaryEl.textContent = info ? info.text : '';
+      summaryEl.classList.toggle('warn', !!(info && info.warn));
+    }
+    function setOpen(open) {
+      card.classList.toggle('folded', !open);
+      titleEl.setAttribute('aria-expanded', String(open));
+      titleEl.querySelector('.fold-arrow').textContent = open ? '▼' : '▶';
+      if (open && key === 'fitness') openFitnessForm();
+      updateSummary();
+    }
+    function toggle() {
+      var open = card.classList.contains('folded');
+      setOpen(open);
+      // 体づくりプランは月に1回ほどしか使わず、開いた時に最新の内容を読み込むため、いつも畳んだ状態から始める
+      if (key === 'fitness') return;
+      var saved = loadOpenCards();
+      saved[key] = open;
+      localStorage.setItem(CARD_FOLD_KEY, JSON.stringify(saved));
+    }
+    titleEl.addEventListener('click', toggle);
+    titleEl.addEventListener('keydown', function(e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      toggle();
+    });
+    // 中身が書き換わったら（同期・追加・取得の完了など）、要約も更新する
+    new MutationObserver(updateSummary).observe(bodyEl, { childList: true, subtree: true, characterData: true });
+    setOpen(key !== 'fitness' && (openCards.hasOwnProperty(key) ? openCards[key] : !!CARD_OPEN_DEFAULT[key]));
+  });
+}
+
 // ========== 初期化 ==========
+setupCardFolding();
 showLoginGateIfNeeded();
 purgeOldCompletedTodos();
 document.getElementById('todoSortMode').value = loadTodoSortMode();
