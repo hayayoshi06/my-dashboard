@@ -761,12 +761,18 @@ body.login-gate-open { overflow: hidden; }
 
     <div class="field-group" style="margin-top:16px;">
       <label>表示するカレンダー</label>
+      <label class="calendar-check-item" style="font-weight:normal;">
+        <input type="checkbox" id="calendarMirrorInput" onchange="changeCalendarMirror()">Googleカレンダーの表示に合わせる
+      </label>
+      <div class="field-hint">ブラウザ版のGoogleカレンダーで、左の一覧にチェックが入っているカレンダー（誕生日・祝日など）をすべて表示します</div>
+      <div id="calendarManualSelect" style="margin-top:10px;">
       <div class="calendar-list" id="calendarSelectList"><div class="status-msg">Googleに接続すると一覧を取得できます</div></div>
       <button class="btn btn-secondary" style="margin-top:8px;" onclick="loadCalendarList()">カレンダー一覧を取得</button>
       <button class="btn btn-secondary" style="margin-top:8px;" onclick="saveCalendarSelection()">選択を保存</button>
       <div class="status-msg" id="calendarSelectStatus" aria-live="polite"></div>
       <div class="field-hint">
         何も選択しない場合はメインカレンダー（primary）のみ表示します。複数選択すると、まとめて今日の予定を表示します。
+      </div>
       </div>
     </div>
 
@@ -3457,6 +3463,48 @@ function connectGoogle() {
   }).requestAccessToken();
 }
 
+// ---------- 表示するカレンダー ----------
+// 既定ではGoogleカレンダーの画面で表示中のカレンダーに合わせる。設定で外すと、手動で選んだものだけを使う
+var calendarMirrorCache = null; // {at, promise}
+var activeCalendarCount = 1;
+var calendarFetchFailures = [];
+
+function isCalendarMirrorOn() {
+  return loadSettings().calendarMirror !== false;
+}
+
+function renderCalendarMirror() {
+  var on = isCalendarMirrorOn();
+  document.getElementById('calendarMirrorInput').checked = on;
+  document.getElementById('calendarManualSelect').style.display = on ? 'none' : '';
+}
+
+function changeCalendarMirror() {
+  saveSettings({ calendarMirror: document.getElementById('calendarMirrorInput').checked });
+  renderCalendarMirror();
+  if (gapiInited && getValidCachedToken()) loadTodayEvents();
+}
+
+// 読み込む対象のカレンダーを返す。一覧は5分間使い回す
+async function resolveCalendars() {
+  if (!isCalendarMirrorOn()) return getSelectedCalendars();
+  if (!calendarMirrorCache || Date.now() - calendarMirrorCache.at > 5 * 60000) {
+    calendarMirrorCache = { at: Date.now(), promise: gapi.client.calendar.calendarList.list({ maxResults: 250 }) };
+  }
+  var resp;
+  try {
+    resp = await calendarMirrorCache.promise;
+  } catch (e) {
+    calendarMirrorCache = null; // 失敗した結果を使い回さない
+    throw e;
+  }
+  var shown = (resp.result.items || []).filter(function(c) { return c.selected; }).map(function(c) {
+    // メインのカレンダーの名前はメールアドレスになっているため、表示しない
+    return { id: c.id, summary: c.primary ? '' : (c.summaryOverride || c.summary || ''), primary: !!c.primary };
+  });
+  return shown.length ? shown : [{ id: 'primary', summary: '', primary: true }];
+}
+
 // 設定で選択されたカレンダー（未選択ならprimaryのみ）
 function getSelectedCalendars() {
   var s = loadSettings();
@@ -3502,9 +3550,11 @@ function saveCalendarSelection() {
   loadTodayEvents();
 }
 
-// 選択中のカレンダーすべてから、指定した期間の予定を開始順に取得する
+// 対象のカレンダーすべてから、指定した期間の予定を開始順に取得する
 async function fetchCalendarEvents(from, to) {
-  var resultsByCalendar = await Promise.all(getSelectedCalendars().map(function(cal) {
+  var calendars = await resolveCalendars();
+  var failures = [];
+  var resultsByCalendar = await Promise.all(calendars.map(function(cal) {
     return gapi.client.calendar.events.list({
       calendarId: cal.id,
       timeMin: from.toISOString(),
@@ -3513,12 +3563,29 @@ async function fetchCalendarEvents(from, to) {
       orderBy: 'startTime'
     }).then(function(resp) {
       return (resp.result.items || []).map(function(ev) {
-        ev._calendarName = cal.summary || cal.id;
+        ev._calendarName = cal.summary;
         return ev;
       });
+    }, function(e) {
+      // 1つのカレンダーが読めないだけで、ほかの予定まで出なくなるのを防ぐ（認証切れは全体のエラーにする）
+      var code = (e && e.status) || (e && e.result && e.result.error && e.result.error.code);
+      if (code === 401 || calendars.length === 1 || cal.primary) throw e;
+      failures.push(cal.summary || cal.id);
+      logAppError('Googleカレンダー', '「' + (cal.summary || cal.id) + '」を取得できませんでした');
+      return [];
     });
   }));
-  return [].concat.apply([], resultsByCalendar).sort(function(a, b) {
+  activeCalendarCount = calendars.length;
+  calendarFetchFailures = failures;
+  // 同じ予定が複数のカレンダーに入っている場合（招待など）は1件にまとめる
+  var seen = {};
+  return [].concat.apply([], resultsByCalendar).filter(function(ev) {
+    if (!ev.iCalUID) return true;
+    var key = ev.iCalUID + '|' + (ev.start.dateTime ? new Date(ev.start.dateTime).getTime() : ev.start.date);
+    if (seen[key]) return false;
+    seen[key] = true;
+    return true;
+  }).sort(function(a, b) {
     var aTime = a.start.dateTime || a.start.date || '';
     var bTime = b.start.dateTime || b.start.date || '';
     return aTime < bTime ? -1 : aTime > bTime ? 1 : 0;
@@ -3534,6 +3601,7 @@ var calendarSelectedDate = null;
 function openCalendarList() {
   var now = new Date();
   calendarListMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  calendarMirrorCache = null; // Googleカレンダー側でチェックを変えた直後でも、開き直せば反映されるようにする
   document.getElementById('calendarListOverlay').classList.add('open');
   loadCalendarMonth();
 }
@@ -3627,6 +3695,7 @@ function renderCalendarMonth() {
       '</button>';
   }).join('');
   document.getElementById('calendarListBody').innerHTML = '<div class="cal-grid">' + html + '</div>' +
+    (calendarFetchFailures.length ? '<div class="status-msg error">取得できなかったカレンダー：' + escHtml(calendarFetchFailures.join('、')) + '</div>' : '') +
     '<div class="cal-day-detail" id="calendarDayDetail" aria-live="polite">' + calendarDayHtml(calendarSelectedDate) + '</div>';
 }
 
@@ -3639,7 +3708,7 @@ function selectCalendarDay(date) {
 // 選んだ日の予定を、時間・場所・説明つきで表示する
 function calendarDayHtml(date) {
   if (!date) return '<div class="status-msg">日付をタップすると、その日の予定を表示します</div>';
-  var showCalendarName = getSelectedCalendars().length > 1;
+  var showCalendarName = activeCalendarCount > 1;
   var list = calendarMonthDays[date] || [];
   return '<div class="cal-day-title">' + formatDateWithDay(date) + (date === todayDateStr() ? ' 今日' : '') + '</div>' +
     (list.length ? '' : '<div class="status-msg">予定はありません</div>') +
@@ -3668,8 +3737,8 @@ async function loadTodayEvents() {
     var now = new Date();
     var startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
     var endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
-    var showCalendarName = getSelectedCalendars().length > 1;
     var items = await fetchCalendarEvents(startOfDay, endOfDay);
+    var showCalendarName = activeCalendarCount > 1;
 
     todayEventsCache = items;
     renderTodayTimeline();
@@ -3683,7 +3752,7 @@ async function loadTodayEvents() {
         var start = ev.start.dateTime
           ? new Date(ev.start.dateTime).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })
           : '終日';
-        var calBadge = showCalendarName ? '<div class="cal-source">' + escHtml(ev._calendarName) + '</div>' : '';
+        var calBadge = showCalendarName && ev._calendarName ? '<div class="cal-source">' + escHtml(ev._calendarName) + '</div>' : '';
         return '<div class="cal-item"><div class="cal-time">' + start + '</div><div><div>' + escHtml(ev.summary || '（無題）') + '</div>' + calBadge + '</div></div>';
       }).join('') +
       '</div>';
@@ -4258,6 +4327,7 @@ function setupCardFolding() {
 
 // ========== 初期化 ==========
 setupCardFolding();
+renderCalendarMirror();
 showLoginGateIfNeeded();
 purgeOldCompletedTodos();
 document.getElementById('todoSortMode').value = loadTodoSortMode();
