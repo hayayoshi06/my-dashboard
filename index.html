@@ -8,64 +8,79 @@
 <!-- PWA設定：iPhoneのホーム画面に追加してアプリのように起動できるようにする -->
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<meta name="theme-color" content="#27272a">
+<meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ダッシュボード">
 
 <style>
+:root {
+  --bg: #f6f7fa; --card: #ffffff; --text: #23252f; --text-2: #434757; --sub: #626675; --muted: #6f7383;
+  --line: #e1e3eb; --line-strong: #cfd2de; --accent: #4a41a8; --accent-dark: #3a3288; --accent-soft: #efeefb;
+}
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html { font-size: 16px; }
-body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Meiryo', sans-serif; background: #f4f4f5; min-height: 100vh; -webkit-text-size-adjust: 100%; color: #18181b; }
+body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Meiryo', sans-serif; background: var(--bg); min-height: 100vh; -webkit-text-size-adjust: 100%; color: var(--text); }
 
-.header { background: #27272a; color: #fafafa; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; }
+.header { background: var(--card); color: var(--text); border-bottom: 1px solid var(--line); padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; }
 .header h1 { font-size: 1.1em; font-weight: bold; }
-.header-sub { font-size: 0.78em; opacity: 0.85; margin-top: 2px; }
-.gear-btn { background: rgba(255,255,255,0.12); border: none; color: #fafafa; border-radius: 8px; padding: 8px 12px; font-size: 1em; cursor: pointer; }
-.gear-btn:active { background: rgba(255,255,255,0.25); }
+.header-sub { font-size: 0.78em; color: var(--sub); margin-top: 2px; }
+.gear-btn { background: var(--accent-soft); border: none; color: var(--accent-dark); font-family: inherit; border-radius: 8px; padding: 8px 12px; font-size: 1em; cursor: pointer; }
+.gear-btn:active { background: var(--line); }
+/* ホーム画面のアプリではiPhoneの時計などが白い文字で重なるため、上の帯を濃い色にして読めるようにする */
+@media (display-mode: standalone) and (max-width: 759px) {
+  .header { background: var(--accent); color: #ffffff; border-bottom: none; }
+  .header-sub { color: #dedbfa; }
+  .gear-btn { background: rgba(255,255,255,0.16); color: #ffffff; }
+  .gear-btn:active { background: rgba(255,255,255,0.3); }
+}
 
 .container { max-width: 760px; margin: 0 auto; padding: 14px; display: grid; gap: 12px; }
 .row-2col { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-.row-2col .card { margin: 0; min-height: 300px; }
-.cards-flow { min-width: 0; }
+.row-2col .card { margin: 0; }
+@media (min-width: 520px) { .row-2col .card { min-height: 300px; } }
+.cards-flow, .col-today { min-width: 0; }
+.col-today { display: grid; gap: 12px; }
 .cards-flow .card { margin-bottom: 12px; }
 .cards-flow .card:last-child { margin-bottom: 0; }
 
-.card { background: #ffffff; border-radius: 14px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid #e4e4e7; }
-.card-title { font-size: 0.95em; font-weight: bold; color: #3f3f46; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
-.card-sub { font-size: 0.78em; color: #71717a; margin-top: -4px; margin-bottom: 10px; }
+.card { background: var(--card); border-radius: 14px; padding: 18px; box-shadow: 0 1px 2px rgba(35,37,47,0.04); border: 1px solid var(--line); }
+.card-title { font-size: 0.95em; font-weight: bold; color: var(--accent-dark); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+.card-icon { width: 28px; height: 28px; border-radius: 8px; background: var(--accent-soft); display: inline-flex; align-items: center; justify-content: center; font-size: 0.95rem; flex-shrink: 0; }
+.card-sub { font-size: 0.78em; color: var(--sub); margin-top: -4px; margin-bottom: 10px; }
 
 /* カードの折りたたみ */
 .fold-title { cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
-.fold-arrow { font-size: 0.8em; color: #71717a; margin-left: auto; flex-shrink: 0; }
-.fold-name { flex-shrink: 0; }
-.fold-summary { font-size: 0.85em; font-weight: normal; color: #71717a; min-width: 0; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fold-arrow { font-size: 0.8em; color: var(--sub); margin-left: auto; flex-shrink: 0; }
+.fold-name { flex-shrink: 0; display: flex; align-items: center; gap: 8px; }
+.fold-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+.fold-summary { font-size: 0.85em; font-weight: normal; color: var(--sub); min-width: 0; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fold-summary.warn { color: #b45309; font-weight: bold; }
-.card.folded { padding: 13px 16px; }
+.card.folded { padding: 11px 18px; }
 .card.folded .card-title { margin-bottom: 0; }
 .card.folded .fold-body { display: none; }
 
 /* TODOリストカード */
 .todo-add-row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
 .todo-add-row input, .todo-add-row select {
-  flex: 1; padding: 10px 12px; border: 1.5px solid #d4d4d8; border-radius: 8px;
-  font-size: 0.9em; font-family: inherit; background: #f4f4f5; color: #18181b;
+  flex: 1; padding: 10px 12px; border: 1.5px solid var(--line-strong); border-radius: 8px;
+  font-size: 0.9em; font-family: inherit; background: var(--bg); color: var(--text);
 }
 .todo-add-row input[type="date"] { flex: none; width: 150px; }
-.todo-add-row select#todoCategoryInput { flex: none; width: 110px; }
+.todo-add-row select#todoCategoryInput { flex: none; width: 130px; }
 .todo-add-row select#todoPriorityInput { flex: none; width: 90px; }
-.todo-add-row select#todoRepeatInput { flex: none; width: 120px; }
+.todo-add-row select#todoRepeatInput { flex: none; width: 136px; }
 .todo-add-row button { white-space: nowrap; }
-.todo-sort-row { display: flex; align-items: center; gap: 6px; font-size: 0.8em; color: #71717a; margin-bottom: 10px; }
+.todo-sort-row { display: flex; align-items: center; gap: 6px; font-size: 0.8em; color: var(--sub); margin-bottom: 10px; }
 .todo-sort-row select {
-  padding: 4px 8px; border: 1.5px solid #d4d4d8; border-radius: 6px;
-  font-size: 0.85em; font-family: inherit; background: #f4f4f5; color: #18181b;
+  padding: 4px 8px; border: 1.5px solid var(--line-strong); border-radius: 6px;
+  font-size: 0.85em; font-family: inherit; background: var(--bg); color: var(--text);
 }
-.sync-last-time { font-size: 0.72em; color: #a1a1aa; margin-top: 4px; }
+.sync-last-time { font-size: 0.72em; color: var(--muted); margin-top: 4px; }
 .todo-list { display: flex; flex-direction: column; gap: 8px; }
 .todo-item {
   display: flex; align-items: center; gap: 10px; padding: 10px 12px;
-  background: #f4f4f5; border-radius: 8px; border: 1px solid #e4e4e7;
+  background: var(--bg); border-radius: 8px; border: 1px solid var(--line);
   transition: opacity 0.2s, transform 0.2s;
 }
 .todo-item.memo-open { align-items: flex-start; }
@@ -76,7 +91,7 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
 .todo-item.editing { display: block; }
 .todo-item.editing .todo-add-row { margin-bottom: 8px; }
 .todo-item.editing .todo-add-row:last-child { margin-bottom: 0; }
-.todo-item input[type="checkbox"] { width: 20px; height: 20px; flex-shrink: 0; accent-color: #3f3f46; }
+.todo-item input[type="checkbox"] { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--accent); }
 .todo-main { flex: 1; min-width: 0; }
 .todo-text { font-size: 0.9em; line-height: 1.5; word-break: break-all; display: inline; }
 .todo-priority {
@@ -85,7 +100,7 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
 }
 .todo-priority.high { background: #fee2e2; color: #b91c1c; }
 .todo-priority.mid { background: #fef3c7; color: #b45309; }
-.todo-priority.low { background: #e4e4e7; color: #3f3f46; }
+.todo-priority.low { background: var(--line); color: var(--text-2); }
 .todo-category {
   display: inline-block; font-size: 0.7em; font-weight: bold; padding: 2px 8px;
   border-radius: 10px; margin-right: 6px; vertical-align: middle;
@@ -97,20 +112,20 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
   background: #dcfce7; color: #15803d;
 }
 .todo-group-title {
-  font-size: 0.78em; font-weight: bold; color: #71717a;
-  padding: 6px 2px 4px; border-top: 1px solid #e4e4e7;
+  font-size: 0.78em; font-weight: bold; color: var(--sub);
+  padding: 6px 2px 4px; border-top: 1px solid var(--line);
   cursor: pointer; user-select: none; touch-action: manipulation;
   display: flex; align-items: center; gap: 6px;
 }
 .todo-group-title:first-child { padding-top: 0; border-top: none; }
-.todo-group-title:active { color: #3f3f46; }
+.todo-group-title:active { color: var(--text-2); }
 .todo-group-arrow { font-size: 0.85em; }
-.todo-group-count { font-weight: normal; color: #a1a1aa; }
-.todo-date { font-size: 0.75em; color: #71717a; margin-top: 2px; }
+.todo-group-count { font-weight: normal; color: var(--muted); }
+.todo-date { font-size: 0.75em; color: var(--sub); margin-top: 2px; }
 .todo-date.overdue { color: #dc2626; font-weight: bold; }
 .todo-date.today { color: #d97706; font-weight: bold; }
 .todo-edit-btn {
-  background: none; border: none; color: #3f3f46; font-size: 1em; cursor: pointer;
+  background: none; border: none; color: var(--text-2); font-size: 1em; cursor: pointer;
   padding: 4px 8px; line-height: 1; font-family: inherit;
 }
 .todo-del-btn {
@@ -118,82 +133,82 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
   padding: 4px 8px; line-height: 1; font-family: inherit;
 }
 .todo-memo-text {
-  font-size: 0.82em; color: #52525b; background: #e4e4e7; border-radius: 6px;
+  font-size: 0.82em; color: var(--text-2); background: var(--card); border: 1px solid var(--line); border-radius: 6px;
   padding: 8px 10px; margin-top: 6px; white-space: pre-wrap; word-break: break-all;
 }
-.todo-text-completed { text-decoration: line-through; color: #a1a1aa; }
+.todo-text-completed { text-decoration: line-through; color: var(--muted); }
 
 /* 日付カード */
-.date-big { font-size: 1.6em; font-weight: bold; color: #18181b; }
-.date-sub { font-size: 0.9em; color: #71717a; margin-top: 4px; }
-.date-weather-divider { border-top: 1px solid #e4e4e7; margin: 14px 0; }
+.date-big { font-size: 1.7em; letter-spacing: 0.01em; font-weight: bold; color: var(--text); }
+.date-sub { font-size: 0.9em; color: var(--sub); margin-top: 4px; }
+.date-weather-divider { border-top: 1px solid var(--line); margin: 14px 0; }
 
 /* 天気カード */
 .weather-row { display: flex; align-items: center; gap: 16px; }
-.weather-temp { font-size: 2.4em; font-weight: bold; color: #3f3f46; }
-.weather-feels { font-size: 0.4em; font-weight: normal; color: #71717a; }
-.weather-desc { font-size: 0.95em; color: #3f3f46; }
-.weather-meta { font-size: 0.8em; color: #71717a; margin-top: 4px; }
-.weather-place { font-size: 0.85em; color: #3f3f46; font-weight: bold; margin-bottom: 8px; }
+.weather-temp { font-size: 2.6em; font-weight: bold; color: var(--text); line-height: 1.2; }
+.weather-feels { display: block; white-space: nowrap; font-size: 0.34em; font-weight: normal; color: var(--sub); }
+.weather-desc { font-size: 0.95em; color: var(--text-2); }
+.weather-meta { font-size: 0.8em; color: var(--sub); margin-top: 4px; }
+.weather-place { font-size: 0.85em; color: var(--text-2); font-weight: bold; margin-bottom: 8px; }
 .weather-clickable { cursor: pointer; touch-action: manipulation; border-radius: 10px; margin: -6px; padding: 6px; }
-.weather-clickable:active { background: #f4f4f5; }
-.weather-tap-hint { font-size: 0.7em; color: #a1a1aa; margin-top: 6px; }
+.weather-clickable:active { background: var(--bg); }
+.weather-tap-hint { font-size: 0.7em; color: var(--muted); margin-top: 6px; }
 .weather-advice { font-size: 0.82em; color: #92400e; background: #fef3c7; border-radius: 8px; padding: 6px 10px; margin-top: 10px; }
 
 /* 週間天気予報（モーダル） */
 .weekly-forecast { display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px; }
 .weekly-forecast-day {
-  flex: 1; min-width: 78px; background: #f4f4f5; border-radius: 10px;
+  flex: 1; min-width: 78px; background: var(--bg); border-radius: 10px;
   padding: 10px 6px; text-align: center;
 }
-.weekly-forecast-date { font-size: 0.75em; color: #71717a; font-weight: bold; }
+.weekly-forecast-date { font-size: 0.75em; color: var(--sub); font-weight: bold; }
 .weekly-forecast-icon { font-size: 1.5em; margin: 6px 0 2px; }
-.weekly-forecast-desc { font-size: 0.68em; color: #71717a; min-height: 2.6em; }
+.weekly-forecast-desc { font-size: 0.68em; color: var(--sub); min-height: 2.6em; }
 .weekly-forecast-temp { font-size: 0.78em; margin-top: 4px; }
 .weekly-forecast-temp .max { color: #dc2626; font-weight: bold; }
-.weekly-forecast-temp .min { color: #3f3f46; font-weight: bold; }
-.weekly-forecast-pop { font-size: 0.68em; color: #3f3f46; margin-top: 4px; }
+.weekly-forecast-temp .min { color: var(--text-2); font-weight: bold; }
+.weekly-forecast-pop { font-size: 0.68em; color: var(--text-2); margin-top: 4px; }
 
 /* ニュースカード */
 .news-list { display: flex; flex-direction: column; gap: 8px; }
-.news-item { display: block; padding: 10px 12px; background: #f4f4f5; border-radius: 8px; text-decoration: none; color: #18181b; font-size: 0.88em; line-height: 1.5; border: 1px solid #e4e4e7; }
-.news-item:active { background: #e4e4e7; }
-.news-item.read { color: #a1a1aa; opacity: 0.7; }
+.news-item { display: block; padding: 10px 12px; background: var(--bg); border-radius: 8px; text-decoration: none; color: var(--text); font-size: 0.88em; line-height: 1.5; border: 1px solid var(--line); }
+.news-item:active { background: var(--line); }
+.news-item.read { color: var(--muted); opacity: 0.7; }
 .news-item.invalid { opacity: 0.6; cursor: default; }
 
 /* 習慣トラッカー */
 .habit-list { display: flex; flex-direction: column; gap: 8px; }
-.habit-item { padding: 10px 12px; background: #f4f4f5; border-radius: 8px; border: 1px solid #e4e4e7; }
+.habit-item { padding: 10px 12px; background: var(--bg); border-radius: 8px; border: 1px solid var(--line); }
 .habit-row { display: flex; align-items: center; gap: 10px; }
-.habit-row input[type="checkbox"] { width: 20px; height: 20px; flex-shrink: 0; accent-color: #3f3f46; }
+.habit-row input[type="checkbox"] { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--accent); }
 .habit-main { flex: 1; min-width: 0; cursor: pointer; touch-action: manipulation; }
 .habit-title { font-size: 0.9em; }
 .habit-streak { font-size: 0.75em; color: #ea580c; margin-top: 2px; }
 .habit-note-input {
-  margin-top: 8px; width: 100%; padding: 6px 10px; border: 1.5px solid #d4d4d8;
-  border-radius: 6px; font-size: 0.82em; font-family: inherit; background: #ffffff; color: #18181b;
+  margin-top: 8px; width: 100%; padding: 6px 10px; border: 1.5px solid var(--line-strong);
+  border-radius: 6px; font-size: 0.82em; font-family: inherit; background: var(--card); color: var(--text);
 }
 .habit-detail-list { display: flex; flex-direction: column; gap: 2px; max-height: 50vh; overflow-y: auto; }
-.habit-detail-row { display: flex; align-items: center; gap: 10px; padding: 6px 4px; font-size: 0.85em; border-bottom: 1px solid #f4f4f5; }
-.habit-detail-date { width: 44px; flex-shrink: 0; color: #71717a; }
-.habit-detail-mark { width: 18px; flex-shrink: 0; text-align: center; color: #d4d4d8; }
+.habit-detail-row { display: flex; align-items: center; gap: 10px; padding: 6px 4px; font-size: 0.85em; border-bottom: 1px solid var(--bg); }
+.habit-detail-date { width: 44px; flex-shrink: 0; color: var(--sub); }
+.habit-detail-mark { width: 18px; flex-shrink: 0; text-align: center; color: var(--line-strong); }
 .habit-detail-row.done .habit-detail-mark { color: #16a34a; font-weight: bold; }
-.habit-detail-note { flex: 1; min-width: 0; color: #52525b; word-break: break-all; }
+.habit-detail-note { flex: 1; min-width: 0; color: var(--text-2); word-break: break-all; }
 
 /* 体づくりプラン */
-.fitness-section { margin-top: 14px; padding-top: 12px; border-top: 1px solid #e4e4e7; }
-.fitness-label { display: block; font-size: 0.82em; font-weight: bold; color: #3f3f46; margin: 10px 0 6px; }
+.fitness-section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.fitness-label { display: block; font-size: 0.82em; font-weight: bold; color: var(--text-2); margin: 10px 0 6px; }
 .fitness-times { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
-.fitness-times input { width: 100%; min-width: 0; padding: 10px 12px; border: 1.5px solid #d4d4d8; border-radius: 8px; font-size: 0.9em; font-family: inherit; background: #f4f4f5; color: #18181b; }
-.fitness-row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; font-size: 0.85em; border-bottom: 1px solid #f4f4f5; }
-.fitness-row-date { width: 68px; flex-shrink: 0; color: #71717a; }
+.fitness-times input { width: 100%; min-width: 0; padding: 10px 12px; border: 1.5px solid var(--line-strong); border-radius: 8px; font-size: 0.9em; font-family: inherit; background: var(--bg); color: var(--text); }
+.fitness-row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; font-size: 0.85em; border-bottom: 1px solid var(--bg); }
+.fitness-row-date { width: 68px; flex-shrink: 0; color: var(--sub); }
 .fitness-row-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .fitness-measure { display: inline-block; margin-right: 12px; }
-.fitness-row-diff { color: #71717a; font-size: 0.85em; }
+.fitness-row-diff { color: var(--sub); font-size: 0.85em; }
 
 /* 集中タイマー（ポモドーロ） */
-.pomodoro-time { font-size: 2.2em; font-weight: bold; text-align: center; color: #3f3f46; letter-spacing: 0.02em; }
-.pomodoro-mode { font-size: 0.85em; text-align: center; color: #71717a; margin-top: 2px; }
+.pomodoro-time { font-size: 2.2em; font-weight: bold; text-align: center; color: var(--accent); letter-spacing: 0.02em; }
+.pomodoro-mode { font-size: 0.85em; text-align: center; color: var(--sub); margin-top: 2px; }
 .pomodoro-mode.work { color: #b91c1c; }
 .pomodoro-mode.break { color: #15803d; }
 
@@ -201,90 +216,90 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
 .bookmark-list { display: flex; flex-direction: column; gap: 8px; }
 .bookmark-item {
   display: flex; align-items: center; gap: 10px; padding: 10px 12px;
-  background: #f4f4f5; border-radius: 8px; border: 1px solid #e4e4e7;
+  background: var(--bg); border-radius: 8px; border: 1px solid var(--line);
 }
-.bookmark-link { flex: 1; min-width: 0; font-size: 0.9em; color: #18181b; text-decoration: none; word-break: break-all; }
+.bookmark-link { flex: 1; min-width: 0; font-size: 0.9em; color: var(--text); text-decoration: none; word-break: break-all; }
 .bookmark-link:active { opacity: 0.7; }
 
 /* 簡易家計簿 */
-.expense-total { font-size: 1.1em; font-weight: bold; color: #3f3f46; margin-bottom: 8px; }
+.expense-total { font-size: 1.1em; font-weight: bold; color: var(--text-2); margin-bottom: 8px; }
 .expense-category-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
-.expense-category-row { display: flex; justify-content: space-between; font-size: 0.85em; color: #52525b; padding: 2px 4px; }
+.expense-category-row { display: flex; justify-content: space-between; font-size: 0.85em; color: var(--text-2); padding: 2px 4px; }
 .expense-list { display: flex; flex-direction: column; gap: 8px; }
 .expense-item {
   display: flex; align-items: center; gap: 10px; padding: 10px 12px;
-  background: #f4f4f5; border-radius: 8px; border: 1px solid #e4e4e7;
+  background: var(--bg); border-radius: 8px; border: 1px solid var(--line);
 }
 .expense-main { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: baseline; }
-.expense-date { font-size: 0.75em; color: #71717a; }
+.expense-date { font-size: 0.75em; color: var(--sub); }
 .expense-cat { font-size: 0.9em; }
-.expense-amount { font-size: 0.9em; font-weight: bold; color: #3f3f46; white-space: nowrap; }
+.expense-amount { font-size: 0.9em; font-weight: bold; color: var(--text-2); white-space: nowrap; }
 
 /* 買い物リスト */
 .shopping-list { display: flex; flex-direction: column; gap: 8px; }
 .shopping-item {
   display: flex; align-items: center; gap: 10px; padding: 10px 12px;
-  background: #f4f4f5; border-radius: 8px; border: 1px solid #e4e4e7;
+  background: var(--bg); border-radius: 8px; border: 1px solid var(--line);
 }
-.shopping-item input[type="checkbox"] { width: 20px; height: 20px; flex-shrink: 0; accent-color: #3f3f46; }
+.shopping-item input[type="checkbox"] { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--accent); }
 .shopping-text { flex: 1; min-width: 0; font-size: 0.9em; word-break: break-all; }
-.shopping-item.checked .shopping-text { text-decoration: line-through; color: #a1a1aa; }
+.shopping-item.checked .shopping-text { text-decoration: line-through; color: var(--muted); }
 
 /* 宅配・荷物 */
 .package-list { display: flex; flex-direction: column; gap: 8px; }
 .package-item {
   display: flex; align-items: center; gap: 10px; padding: 10px 12px;
-  background: #f4f4f5; border-radius: 8px; border: 1px solid #e4e4e7;
+  background: var(--bg); border-radius: 8px; border: 1px solid var(--line);
 }
 .package-item.arriving-today { border-left: 4px solid #d97706; background: #fffbeb; }
-.package-item input[type="checkbox"] { width: 20px; height: 20px; flex-shrink: 0; accent-color: #3f3f46; }
+.package-item input[type="checkbox"] { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--accent); }
 .package-main { flex: 1; min-width: 0; }
 .package-title { font-size: 0.9em; }
-.package-date { font-size: 0.78em; color: #71717a; margin-top: 2px; }
+.package-date { font-size: 0.78em; color: var(--sub); margin-top: 2px; }
 .package-date.today { color: #d97706; font-weight: bold; }
 .package-track-link { display: inline-block; font-size: 0.78em; color: #2563eb; margin-top: 4px; text-decoration: none; }
-.news-item .src { display: block; font-size: 0.75em; color: #3f3f46; margin-top: 4px; font-weight: bold; }
+.news-item .src { display: block; font-size: 0.75em; color: var(--text-2); margin-top: 4px; font-weight: bold; }
 
 /* カレンダーカード */
 .cal-list { display: flex; flex-direction: column; gap: 8px; }
-.cal-item { display: flex; gap: 10px; padding: 8px 10px; background: #f4f4f5; border-radius: 8px; font-size: 0.88em; border-left: 3px solid #3f3f46; }
-.cal-time { color: #3f3f46; font-weight: bold; min-width: 48px; }
-.cal-source { font-size: 0.72em; color: #71717a; margin-top: 2px; }
+.cal-item { display: flex; gap: 10px; padding: 8px 10px; background: var(--bg); border-radius: 8px; font-size: 0.88em; border-left: 3px solid var(--accent); }
+.cal-time { color: var(--accent); font-weight: bold; min-width: 48px; }
+.cal-source { font-size: 0.72em; color: var(--sub); margin-top: 2px; }
 
 /* 月のカレンダー（モーダル） */
 .cal-month-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .settings-panel .cal-month-nav h2 { margin-bottom: 0; }
-.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid #e4e4e7; border-left: 1px solid #e4e4e7; }
-.cal-weekday { font-size: 0.72em; text-align: center; color: #71717a; padding: 4px 0; border-right: 1px solid #e4e4e7; border-bottom: 1px solid #e4e4e7; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.cal-weekday { font-size: 0.72em; text-align: center; color: var(--sub); padding: 4px 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .cal-cell {
-  -webkit-appearance: none; appearance: none; background: #ffffff; border: none; border-radius: 0; margin: 0;
-  border-right: 1px solid #e4e4e7; border-bottom: 1px solid #e4e4e7; min-height: 62px; padding: 3px 2px;
+  -webkit-appearance: none; appearance: none; background: var(--card); border: none; border-radius: 0; margin: 0;
+  border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-height: 62px; padding: 3px 2px;
   display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 2px;
-  font-family: inherit; color: #18181b; text-align: left; cursor: pointer; touch-action: manipulation; overflow: hidden;
+  font-family: inherit; color: var(--text); text-align: left; cursor: pointer; touch-action: manipulation; overflow: hidden;
 }
 .cal-cell.sun, .cal-weekday.sun { color: #dc2626; }
 .cal-cell.sat, .cal-weekday.sat { color: #2563eb; }
-.cal-cell.other { background: #fafafa; }
+.cal-cell.other { background: var(--bg); }
 .cal-cell.other > * { opacity: 0.45; }
-.cal-cell.selected { background: #fef3c7; }
+.cal-cell.selected { background: var(--accent-soft); }
 .cal-cell-num { align-self: center; font-size: 0.78rem; line-height: 20px; min-width: 20px; text-align: center; }
-.cal-cell.today .cal-cell-num { background: #dc2626; color: #ffffff; border-radius: 10px; font-weight: bold; }
-.cal-cell-ev { font-size: 0.62rem; line-height: 1.45; background: #e4e4e7; color: #27272a; border-radius: 3px; padding: 0 2px; white-space: nowrap; overflow: hidden; }
-.cal-cell-more { font-size: 0.6rem; color: #71717a; text-align: center; }
+.cal-cell.today .cal-cell-num { background: var(--accent); color: #ffffff; border-radius: 10px; font-weight: bold; }
+.cal-cell-ev { font-size: 0.62rem; line-height: 1.45; background: var(--accent-soft); color: var(--accent-dark); border-radius: 3px; padding: 0 2px; white-space: nowrap; overflow: hidden; }
+.cal-cell-more { font-size: 0.6rem; color: var(--sub); text-align: center; }
 @media (min-width: 600px) {
   .cal-cell { min-height: 78px; padding: 4px; }
   .cal-cell-ev { font-size: 0.72rem; padding: 1px 4px; text-overflow: ellipsis; }
 }
 .cal-day-detail { margin-top: 12px; }
-.cal-day-title { font-size: 0.88em; font-weight: bold; color: #3f3f46; margin-bottom: 6px; }
+.cal-day-title { font-size: 0.88em; font-weight: bold; color: var(--text-2); margin-bottom: 6px; }
 .cal-day-detail .cal-item { text-decoration: none; color: inherit; margin-top: 6px; }
 .cal-day-detail .cal-time { min-width: 92px; flex-shrink: 0; }
-.cal-note { font-size: 0.88em; color: #71717a; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 4px; }
+.cal-note { font-size: 0.88em; color: var(--sub); white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 4px; }
 
 /* 今日のタイムライン（予定＋今日期限のTODOの統合表示） */
 .timeline-list { display: flex; flex-direction: column; gap: 8px; }
-.timeline-item { display: flex; gap: 10px; padding: 8px 10px; background: #f4f4f5; border-radius: 8px; font-size: 0.88em; align-items: center; }
-.timeline-time { color: #3f3f46; font-weight: bold; min-width: 48px; flex-shrink: 0; }
+.timeline-item { display: flex; gap: 10px; padding: 8px 10px; background: var(--bg); border-radius: 8px; font-size: 0.88em; align-items: center; }
+.timeline-time { color: var(--accent); font-weight: bold; min-width: 48px; flex-shrink: 0; }
 .timeline-text { flex: 1; }
 .next-event-countdown {
   font-size: 0.85em; font-weight: bold; color: #b45309; background: #fef3c7;
@@ -293,27 +308,27 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
 
 /* カウントダウンカード */
 .countdown-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
-.countdown-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: #f4f4f5; border-radius: 8px; }
+.countdown-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--bg); border-radius: 8px; }
 .countdown-main { flex: 1; min-width: 0; }
-.countdown-title { font-size: 0.9em; color: #18181b; word-break: break-all; }
-.countdown-date { font-size: 0.75em; color: #71717a; margin-top: 2px; }
-.countdown-days { font-size: 0.85em; font-weight: bold; color: #3f3f46; white-space: nowrap; }
+.countdown-title { font-size: 0.9em; color: var(--text); word-break: break-all; }
+.countdown-date { font-size: 0.75em; color: var(--sub); margin-top: 2px; }
+.countdown-days { font-size: 0.85em; font-weight: bold; color: var(--text-2); white-space: nowrap; }
 .countdown-days.soon { color: #b45309; }
 .countdown-days.today { color: #dc2626; }
-.countdown-days.past { color: #a1a1aa; font-weight: normal; }
+.countdown-days.past { color: var(--muted); font-weight: normal; }
 
 /* 健康データカード */
-.health-date { font-size: 0.8em; color: #71717a; margin-bottom: 10px; }
+.health-date { font-size: 0.8em; color: var(--sub); margin-bottom: 10px; }
 .health-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
 .health-stat {
-  background: #f4f4f5; border-radius: 10px; padding: 12px 10px; text-align: center;
+  background: var(--bg); border-radius: 10px; padding: 12px 10px; text-align: center;
   cursor: pointer; touch-action: manipulation;
 }
-.health-stat:active { background: #e4e4e7; }
+.health-stat:active { background: var(--line); }
 .health-stat-icon { font-size: 1.3em; margin-bottom: 4px; }
-.health-stat-value { font-size: 1.15em; font-weight: bold; color: #3f3f46; }
-.health-stat-unit { font-size: 0.65em; font-weight: normal; color: #71717a; }
-.health-stat-label { font-size: 0.72em; color: #71717a; margin-top: 2px; }
+.health-stat-value { font-size: 1.15em; font-weight: bold; color: var(--text-2); }
+.health-stat-unit { font-size: 0.65em; font-weight: normal; color: var(--sub); }
+.health-stat-label { font-size: 0.72em; color: var(--sub); margin-top: 2px; }
 
 /* 健康データ詳細（棒グラフ） */
 .health-chart {
@@ -321,102 +336,102 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
   padding: 10px 2px 0; overflow-x: auto;
 }
 .health-bar-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; flex: 1; min-width: 28px; height: 100%; }
-.health-bar-value { font-size: 0.62em; color: #3f3f46; font-weight: bold; margin-bottom: 4px; white-space: nowrap; }
-.health-bar { width: 18px; background: #3f3f46; border-radius: 4px 4px 0 0; min-height: 2px; }
-.health-bar.empty { background: #e4e4e7; }
-.health-bar-date { font-size: 0.6em; color: #71717a; margin-top: 6px; white-space: nowrap; }
+.health-bar-value { font-size: 0.62em; color: var(--text-2); font-weight: bold; margin-bottom: 4px; white-space: nowrap; }
+.health-bar { width: 18px; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 2px; }
+.health-bar.empty { background: var(--line); }
+.health-bar-date { font-size: 0.6em; color: var(--sub); margin-top: 6px; white-space: nowrap; }
 
 /* クイックメモカード */
 .quick-memo-textarea {
-  width: 100%; min-height: 120px; padding: 10px 12px; border: 1.5px solid #d4d4d8; border-radius: 8px;
-  font-size: 0.9em; font-family: inherit; background: #f4f4f5; color: #18181b; resize: vertical;
+  width: 100%; min-height: 120px; padding: 10px 12px; border: 1.5px solid var(--line-strong); border-radius: 8px;
+  font-size: 0.9em; font-family: inherit; background: var(--bg); color: var(--text); resize: vertical;
 }
 .quick-memo-lines { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .quick-memo-line {
   display: flex; align-items: center; gap: 8px; padding: 6px 10px;
-  background: #f4f4f5; border-radius: 8px; font-size: 0.82em;
+  background: var(--bg); border-radius: 8px; font-size: 0.82em;
 }
-.quick-memo-line-text { flex: 1; min-width: 0; word-break: break-all; color: #3f3f46; }
+.quick-memo-line-text { flex: 1; min-width: 0; word-break: break-all; color: var(--text-2); }
 .quick-memo-line-btn {
   -webkit-appearance: none; appearance: none; flex: none; white-space: nowrap;
-  background: #ffffff; border: 1.5px solid #d4d4d8; border-radius: 8px;
-  padding: 5px 10px; font-size: 0.82em; color: #3f3f46; cursor: pointer; font-family: inherit;
+  background: var(--card); border: 1.5px solid var(--line-strong); border-radius: 8px;
+  padding: 5px 10px; font-size: 0.82em; color: var(--text-2); cursor: pointer; font-family: inherit;
 }
-.quick-memo-line-btn:active { background: #e4e4e7; }
+.quick-memo-line-btn:active { background: var(--line); }
 
 /* 改善アイデアカード */
 .idea-list { display: flex; flex-direction: column; gap: 10px; }
-.idea-item { padding: 12px; background: #f4f4f5; border-radius: 8px; border-left: 3px solid #d97706; }
-.idea-title { font-size: 0.9em; font-weight: bold; color: #18181b; margin-bottom: 4px; }
+.idea-item { padding: 12px; background: var(--bg); border-radius: 8px; border-left: 3px solid var(--accent); }
+.idea-title { font-size: 0.9em; font-weight: bold; color: var(--text); margin-bottom: 4px; }
 .idea-num {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 20px; height: 20px; border-radius: 50%; background: #d97706; color: white;
+  width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: white;
   font-size: 0.78em; margin-right: 8px; flex-shrink: 0;
 }
-.idea-desc { font-size: 0.85em; color: #71717a; line-height: 1.6; }
-.idea-item-done { border-left-color: #a1a1aa; opacity: 0.75; }
-.idea-item-done .idea-title { text-decoration: line-through; color: #71717a; }
+.idea-desc { font-size: 0.85em; color: var(--sub); line-height: 1.6; }
+.idea-item-done { border-left-color: var(--muted); opacity: 0.75; }
+.idea-item-done .idea-title { text-decoration: line-through; color: var(--sub); }
 .btn {
   -webkit-appearance: none; appearance: none; border: none; border-radius: 10px;
   padding: 11px 16px; font-size: 0.9em; cursor: pointer; font-weight: bold;
   font-family: inherit; touch-action: manipulation;
 }
-.btn-primary { background: #3f3f46; color: white; }
-.btn-primary:active { background: #18181b; }
-.btn-secondary { background: #f4f4f5; color: #3f3f46; border: 1.5px solid #d4d4d8; }
-.btn-secondary:active { background: #e4e4e7; }
+.btn-primary { background: var(--accent); color: white; }
+.btn-primary:active { background: var(--accent-dark); }
+.btn-secondary { background: var(--bg); color: var(--text-2); border: 1.5px solid var(--line-strong); }
+.btn-secondary:active { background: var(--line); }
 
-.status-msg { font-size: 0.85em; color: #71717a; padding: 8px 0; }
+.status-msg { font-size: 0.85em; color: var(--sub); padding: 8px 0; }
 .status-msg.error { color: #dc2626; }
 
 /* 起動時のGoogleログイン画面 */
-.login-gate { position: fixed; inset: 0; z-index: 30; background: #f4f4f5; display: none; align-items: center; justify-content: center; padding: 20px; overflow-y: auto; }
+.login-gate { position: fixed; inset: 0; z-index: 30; background: var(--bg); display: none; align-items: center; justify-content: center; padding: 20px; overflow-y: auto; }
 .login-gate.open { display: flex; }
 body.login-gate-open { overflow: hidden; }
 .login-gate-panel { width: 100%; max-width: 360px; text-align: center; }
 .login-gate-panel h2 { font-size: 1.2em; margin-bottom: 8px; }
-.login-gate-panel p { font-size: 0.85em; color: #52525b; line-height: 1.6; margin-bottom: 18px; }
+.login-gate-panel p { font-size: 0.85em; color: var(--text-2); line-height: 1.6; margin-bottom: 18px; }
 .login-gate-panel .btn-primary { width: 100%; padding: 14px; font-size: 1em; }
 .login-gate-panel .btn-primary:disabled { opacity: 0.5; cursor: default; }
 .login-gate-panel .status-msg { min-height: 1.5em; margin: 10px 0; }
-.login-gate-skip { background: none; border: none; color: #52525b; font-size: 0.82em; font-family: inherit; text-decoration: underline; cursor: pointer; padding: 10px; }
-.login-gate-panel .field-hint { color: #71717a; }
+.login-gate-skip { background: none; border: none; color: var(--text-2); font-size: 0.82em; font-family: inherit; text-decoration: underline; cursor: pointer; padding: 10px; }
+.login-gate-panel .field-hint { color: var(--sub); }
 
 /* 設定パネル */
 .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: none; align-items: flex-end; justify-content: center; z-index: 10; }
 .overlay.open { display: flex; }
-.settings-panel { background: #ffffff; width: 100%; max-width: 760px; border-radius: 16px 16px 0 0; padding: 20px 18px 28px; max-height: 85vh; overflow-y: auto; }
+.settings-panel { background: var(--card); width: 100%; max-width: 760px; border-radius: 16px 16px 0 0; padding: 20px 18px 28px; max-height: 85vh; overflow-y: auto; }
 #healthDetailOverlay, #weeklyForecastOverlay, #habitDetailOverlay, #calendarListOverlay { align-items: center; padding: 16px; }
 #healthDetailOverlay .settings-panel, #weeklyForecastOverlay .settings-panel, #habitDetailOverlay .settings-panel, #calendarListOverlay .settings-panel { border-radius: 16px; max-height: 80vh; }
-.settings-panel h2 { font-size: 1.05em; margin-bottom: 14px; color: #18181b; }
+.settings-panel h2 { font-size: 1.05em; margin-bottom: 14px; color: var(--text); }
 .field-group { margin-bottom: 16px; }
-.field-group label { display: block; font-size: 0.82em; font-weight: bold; color: #3f3f46; margin-bottom: 6px; }
+.field-group label { display: block; font-size: 0.82em; font-weight: bold; color: var(--text-2); margin-bottom: 6px; }
 .field-group input {
-  width: 100%; padding: 10px 12px; border: 1.5px solid #d4d4d8; border-radius: 8px;
-  font-size: 0.9em; font-family: inherit; background: #f4f4f5; color: #18181b;
+  width: 100%; padding: 10px 12px; border: 1.5px solid var(--line-strong); border-radius: 8px;
+  font-size: 0.9em; font-family: inherit; background: var(--bg); color: var(--text);
 }
-.field-hint { font-size: 0.75em; color: #a1a1aa; margin-top: 4px; line-height: 1.5; }
+.field-hint { font-size: 0.75em; color: var(--muted); margin-top: 4px; line-height: 1.5; }
 .error-log-list { display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow-y: auto; margin-bottom: 10px; }
-.error-log-row { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.75em; padding: 6px 4px; border-bottom: 1px solid #f4f4f5; }
-.error-log-time { color: #a1a1aa; flex-shrink: 0; }
+.error-log-row { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.75em; padding: 6px 4px; border-bottom: 1px solid var(--bg); }
+.error-log-time { color: var(--muted); flex-shrink: 0; }
 .error-log-source { color: #b45309; font-weight: bold; flex-shrink: 0; }
-.error-log-message { color: #71717a; word-break: break-all; }
+.error-log-message { color: var(--sub); word-break: break-all; }
 .secret-input-row { display: flex; gap: 8px; }
 .secret-input-row input { flex: 1; }
 .secret-toggle-btn {
   -webkit-appearance: none; appearance: none; flex: none; white-space: nowrap;
-  background: #f4f4f5; border: 1.5px solid #d4d4d8; border-radius: 8px;
-  padding: 0 14px; font-size: 0.82em; color: #71717a; cursor: pointer; font-family: inherit;
+  background: var(--bg); border: 1.5px solid var(--line-strong); border-radius: 8px;
+  padding: 0 14px; font-size: 0.82em; color: var(--sub); cursor: pointer; font-family: inherit;
 }
-.secret-toggle-btn:active { background: #e4e4e7; }
+.secret-toggle-btn:active { background: var(--line); }
 .preset-list { display: flex; flex-direction: column; gap: 6px; }
 .preset-item { display: flex; align-items: center; gap: 8px; }
 .preset-apply-btn {
   flex: 1; text-align: left; -webkit-appearance: none; appearance: none;
-  background: #f4f4f5; border: 1.5px solid #d4d4d8; border-radius: 8px;
-  padding: 9px 12px; font-size: 0.88em; color: #18181b; cursor: pointer; font-family: inherit;
+  background: var(--bg); border: 1.5px solid var(--line-strong); border-radius: 8px;
+  padding: 9px 12px; font-size: 0.88em; color: var(--text); cursor: pointer; font-family: inherit;
 }
-.preset-apply-btn:active { background: #e4e4e7; }
+.preset-apply-btn:active { background: var(--line); }
 .preset-del-btn {
   background: none; border: none; color: #dc2626; font-size: 1.1em; cursor: pointer;
   padding: 4px 8px; line-height: 1; font-family: inherit;
@@ -426,9 +441,28 @@ body.login-gate-open { overflow: hidden; }
 .calendar-list { display: flex; flex-direction: column; gap: 6px; }
 .calendar-check-item {
   display: flex; align-items: center; gap: 8px; padding: 8px 10px;
-  background: #f4f4f5; border: 1.5px solid #d4d4d8; border-radius: 8px; font-size: 0.88em;
+  background: var(--bg); border: 1.5px solid var(--line-strong); border-radius: 8px; font-size: 0.88em;
 }
-.calendar-check-item input[type="checkbox"] { width: 18px; height: 18px; accent-color: #3f3f46; flex-shrink: 0; }
+.calendar-check-item input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; }
+
+/* 広い画面（Macなど）：3列に並べる */
+@media (min-width: 1200px) {
+  .header { padding: 14px 28px; }
+  .container { max-width: 1500px; padding: 20px 28px 32px; gap: 16px; align-items: start; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.15fr); }
+  .col-today { gap: 16px; }
+  .row-2col { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .row-2col .card { min-height: 0; }
+  .cards-flow .card { margin-bottom: 16px; }
+  /* 列が細くても6項目を1行に収める */
+  .health-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+  .health-stat { padding: 10px 2px; }
+  .health-stat-value { font-size: 1em; }
+  .health-stat-unit { display: block; font-size: 0.7em; }
+  .health-stat-label { font-size: 0.66em; }
+}
+@media (min-width: 1200px) and (max-width: 1449px) {
+  .health-stat-value { font-size: 0.78em; }
+}
 </style>
 </head>
 <body>
@@ -455,6 +489,8 @@ body.login-gate-open { overflow: hidden; }
 
 <div class="container">
 
+  <!-- 1列目：今日のこと -->
+  <div class="col-today">
   <!-- 日付・天気・カレンダー -->
   <div class="row-2col">
     <div class="card">
@@ -462,7 +498,7 @@ body.login-gate-open { overflow: hidden; }
       <div class="date-sub" id="dateSub">-</div>
       <div class="date-weather-divider"></div>
       <div class="weather-clickable" id="weatherClickArea" onclick="openWeeklyForecast()">
-        <div class="card-title">☀️ 天気</div>
+        <div class="card-title"><span class="card-icon" aria-hidden="true">☀️</span>天気</div>
         <div class="weather-place" id="weatherPlace">現在地を取得中…</div>
         <div id="weatherBody" aria-live="polite"><div class="status-msg">読み込み中…</div></div>
         <div class="weather-tap-hint" id="weatherTapHint" style="display:none;">タップで週間予報を表示</div>
@@ -470,7 +506,7 @@ body.login-gate-open { overflow: hidden; }
     </div>
 
     <div class="card" style="cursor:pointer;" onclick="if(!event.target.closest('button')) openCalendarList()">
-      <div class="card-title">🗓 今日の予定（Googleカレンダー）</div>
+      <div class="card-title"><span class="card-icon" aria-hidden="true">🗓</span>今日の予定（Googleカレンダー）</div>
       <div class="card-sub">タップで月のカレンダーを表示</div>
       <div id="calendarBody" aria-live="polite">
         <div class="status-msg">設定からGoogleカレンダーとの連携を行ってください</div>
@@ -481,15 +517,18 @@ body.login-gate-open { overflow: hidden; }
 
   <!-- 今日のタイムライン（カレンダーの予定＋今日期限のTODOを統合表示） -->
   <div class="card">
-    <div class="card-title">📋 今日のタイムライン</div>
+    <div class="card-title"><span class="card-icon" aria-hidden="true">📋</span>今日のタイムライン</div>
     <div class="card-sub">予定と今日期限のタスクをまとめて表示します</div>
     <div id="todayTimelineBody" aria-live="polite"><div class="status-msg">読み込み中…</div></div>
   </div>
 
+  </div>
+
+  <!-- 2列目：やること・習慣 -->
   <div class="cards-flow">
     <!-- TODOリスト -->
     <div class="card" data-fold="todo">
-      <div class="card-title">✅ TODOリスト</div>
+      <div class="card-title"><span class="card-icon" aria-hidden="true">✅</span>TODOリスト</div>
       <div class="todo-add-row">
         <input type="text" id="todoInput" placeholder="やることを入力…">
       </div>
@@ -532,7 +571,7 @@ body.login-gate-open { overflow: hidden; }
 
     <!-- 買い物リスト -->
     <div class="card" data-fold="shopping">
-      <div class="card-title">🛒 買い物リスト</div>
+      <div class="card-title"><span class="card-icon" aria-hidden="true">🛒</span>買い物リスト</div>
       <div class="card-sub">TODOとは別の、買い物専用のシンプルなチェックリストです</div>
       <div class="todo-add-row">
         <input type="text" id="shoppingInput" placeholder="買うものを入力…">
@@ -544,14 +583,14 @@ body.login-gate-open { overflow: hidden; }
 
     <!-- 集中タイマー（ポモドーロ） -->
     <div class="card" data-fold="pomodoro">
-      <div class="card-title">🍅 集中タイマー</div>
+      <div class="card-title"><span class="card-icon" aria-hidden="true">🍅</span>集中タイマー</div>
       <div class="card-sub">25分作業・5分休憩を繰り返します</div>
       <div id="pomodoroBody" aria-live="polite"></div>
     </div>
 
     <!-- カウントダウン -->
     <div class="card" data-fold="countdown">
-      <div class="card-title">⏳ カウントダウン</div>
+      <div class="card-title"><span class="card-icon" aria-hidden="true">⏳</span>カウントダウン</div>
       <div class="card-sub">試験日・旅行・締め切りなど、目標日までの残り日数を表示します</div>
       <div class="todo-add-row">
         <input type="text" id="countdownTitleInput" placeholder="例：IT試験">
@@ -563,7 +602,7 @@ body.login-gate-open { overflow: hidden; }
 
     <!-- 記念日 -->
     <div class="card" data-fold="anniversary">
-      <div class="card-title">🎂 記念日</div>
+      <div class="card-title"><span class="card-icon" aria-hidden="true">🎂</span>記念日</div>
       <div class="card-sub">誕生日・結婚記念日など、毎年繰り返す日付を登録します</div>
       <div class="todo-add-row">
         <input type="text" id="anniversaryTitleInput" placeholder="例：母の誕生日">
@@ -575,7 +614,7 @@ body.login-gate-open { overflow: hidden; }
 
     <!-- 習慣トラッカー -->
     <div class="card" data-fold="habit">
-      <div class="card-title">🔥 習慣トラッカー</div>
+      <div class="card-title"><span class="card-icon" aria-hidden="true">🔥</span>習慣トラッカー</div>
       <div class="card-sub">毎日続けたい習慣をチェックして、連続達成日数を記録します</div>
       <div class="todo-add-row">
         <input type="text" id="habitTitleInput" placeholder="例：読書">
@@ -584,9 +623,20 @@ body.login-gate-open { overflow: hidden; }
       <div class="habit-list" id="habitList" aria-live="polite"></div>
     </div>
 
+  </div>
+
+  <!-- 3列目：健康・記録・情報 -->
+  <div class="cards-flow">
+    <!-- 健康データ -->
+    <div class="card" data-fold="health">
+      <div class="card-title"><span class="card-icon" aria-hidden="true">🩺</span>健康データ</div>
+      <div class="card-sub">iPhoneショートカットで自動送信されたヘルスケアデータ</div>
+      <div id="healthBody" aria-live="polite"><div class="status-msg">設定からスプレッドシートIDを登録してください</div></div>
+    </div>
+
     <!-- よく使うリンク -->
     <div class="card" data-fold="bookmark">
-      <div class="card-title">🔗 よく使うリンク</div>
+      <div class="card-title"><span class="card-icon" aria-hidden="true">🔗</span>よく使うリンク</div>
       <div class="card-sub">よく開くサイトをワンタップで開けるようにします</div>
       <div class="todo-add-row">
         <input type="text" id="bookmarkTitleInput" placeholder="タイトル">
@@ -599,7 +649,7 @@ body.login-gate-open { overflow: hidden; }
 
     <!-- 簡易家計簿 -->
     <div class="card" data-fold="expense">
-      <div class="card-title">💰 簡易家計簿</div>
+      <div class="card-title"><span class="card-icon" aria-hidden="true">💰</span>簡易家計簿</div>
       <div class="card-sub">支出を記録して、今月の合計とカテゴリ別の内訳を確認できます</div>
       <div class="todo-add-row">
         <input type="number" id="expenseAmountInput" placeholder="金額" min="0" step="1">
@@ -612,7 +662,7 @@ body.login-gate-open { overflow: hidden; }
 
     <!-- 宅配・荷物 -->
     <div class="card" data-fold="package">
-      <div class="card-title">📦 宅配・荷物の到着予定</div>
+      <div class="card-title"><span class="card-icon" aria-hidden="true">📦</span>宅配・荷物の到着予定</div>
       <div class="card-sub">配送業者・追跡番号・到着予定日を登録します</div>
       <div class="todo-add-row">
         <input type="text" id="packageCarrierInput" placeholder="配送業者（例：ヤマト運輸）">
@@ -628,7 +678,7 @@ body.login-gate-open { overflow: hidden; }
 
     <!-- 体づくりプラン -->
     <div class="card" data-fold="fitness">
-      <div class="card-title">🏃 体づくりプラン</div>
+      <div class="card-title"><span class="card-icon" aria-hidden="true">🏃</span>体づくりプラン</div>
       <div>
         <div class="todo-add-row">
           <input type="date" id="fitnessDateInput" aria-label="測った日">
@@ -667,30 +717,23 @@ body.login-gate-open { overflow: hidden; }
       </div>
     </div>
 
-    <!-- 健康データ -->
-    <div class="card" data-fold="health">
-      <div class="card-title">🩺 健康データ</div>
-      <div class="card-sub">iPhoneショートカットで自動送信されたヘルスケアデータ</div>
-      <div id="healthBody" aria-live="polite"><div class="status-msg">設定からスプレッドシートIDを登録してください</div></div>
-    </div>
-
     <!-- 世界情勢 -->
     <div class="card" data-fold="worldnews">
-      <div class="card-title">🌍 世界情勢（ニュース見出し）</div>
+      <div class="card-title"><span class="card-icon" aria-hidden="true">🌍</span>世界情勢（ニュース見出し）</div>
       <div class="card-sub">Google ニュース（国際）</div>
       <div id="worldNewsBody" aria-live="polite"><div class="status-msg">読み込み中…</div></div>
     </div>
 
     <!-- AI情報 -->
     <div class="card" data-fold="ainews">
-      <div class="card-title">🤖 AI関連ニュース</div>
+      <div class="card-title"><span class="card-icon" aria-hidden="true">🤖</span>AI関連ニュース</div>
       <div class="card-sub">Google ニュース（「AI」検索）</div>
       <div id="aiNewsBody" aria-live="polite"><div class="status-msg">読み込み中…</div></div>
     </div>
 
     <!-- クイックメモ -->
     <div class="card" data-fold="memo">
-      <div class="card-title">📝 クイックメモ</div>
+      <div class="card-title"><span class="card-icon" aria-hidden="true">📝</span>クイックメモ</div>
       <div class="card-sub">買い物リストやちょっとした思いつきを自由に書けるメモ欄です</div>
       <textarea id="quickMemoInput" class="quick-memo-textarea" placeholder="ここに自由にメモできます…" oninput="saveQuickMemo()"></textarea>
       <div class="status-msg" id="quickMemoStatus" aria-live="polite"></div>
@@ -699,7 +742,7 @@ body.login-gate-open { overflow: hidden; }
 
     <!-- 改善アイデア -->
     <div class="card" data-fold="ideas">
-      <div class="card-title">💡 改善アイデア</div>
+      <div class="card-title"><span class="card-icon" aria-hidden="true">💡</span>改善アイデア</div>
       <div class="card-sub">Claudeが週次でこのダッシュボードを見直して提案します</div>
       <div id="ideasBody" aria-live="polite"><div class="status-msg">読み込み中…</div></div>
     </div>
@@ -735,7 +778,7 @@ body.login-gate-open { overflow: hidden; }
       </div>
     </div>
 
-    <hr style="margin:18px 0; border:none; border-top:1px solid #e4e4e7;">
+    <hr style="margin:18px 0; border:none; border-top:1px solid var(--line);">
 
     <div class="field-group">
       <label>Google OAuth クライアントID</label>
@@ -776,7 +819,7 @@ body.login-gate-open { overflow: hidden; }
       </div>
     </div>
 
-    <hr style="margin:18px 0; border:none; border-top:1px solid #e4e4e7;">
+    <hr style="margin:18px 0; border:none; border-top:1px solid var(--line);">
 
     <div class="field-group">
       <label>健康データ・同期用 Google スプレッドシートID</label>
@@ -791,7 +834,7 @@ body.login-gate-open { overflow: hidden; }
     <button class="btn btn-secondary" onclick="saveHealthSheetSettings()">健康データ設定を保存</button>
     <div class="status-msg" id="healthSheetStatus" aria-live="polite"></div>
 
-    <hr style="margin:18px 0; border:none; border-top:1px solid #e4e4e7;">
+    <hr style="margin:18px 0; border:none; border-top:1px solid var(--line);">
 
     <div class="field-group">
       <label>ニュース取得用 Apps Script URL</label>
@@ -804,7 +847,7 @@ body.login-gate-open { overflow: hidden; }
     <button class="btn btn-secondary" onclick="saveNewsProxySettings()">ニュース取得設定を保存</button>
     <div class="status-msg" id="newsProxyStatus" aria-live="polite"></div>
 
-    <hr style="margin:18px 0; border:none; border-top:1px solid #e4e4e7;">
+    <hr style="margin:18px 0; border:none; border-top:1px solid var(--line);">
 
     <div class="field-group">
       <label>ニュースのミュートキーワード</label>
@@ -816,7 +859,7 @@ body.login-gate-open { overflow: hidden; }
     <button class="btn btn-secondary" onclick="saveMuteKeywords()">ミュート設定を保存</button>
     <div class="status-msg" id="muteKeywordsStatus" aria-live="polite"></div>
 
-    <hr style="margin:18px 0; border:none; border-top:1px solid #e4e4e7;">
+    <hr style="margin:18px 0; border:none; border-top:1px solid var(--line);">
 
     <div class="field-group">
       <label>設定・TODOのバックアップ</label>
@@ -829,7 +872,7 @@ body.login-gate-open { overflow: hidden; }
     <input type="file" id="backupFileInput" accept="application/json" style="display:none" onchange="importBackup(event)">
     <div class="status-msg" id="backupStatus" aria-live="polite"></div>
 
-    <hr style="margin:18px 0; border:none; border-top:1px solid #e4e4e7;">
+    <hr style="margin:18px 0; border:none; border-top:1px solid var(--line);">
 
     <div class="field-group">
       <label>通信・同期の失敗ログ</label>
