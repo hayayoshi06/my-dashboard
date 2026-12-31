@@ -242,6 +242,16 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
 .cal-time { color: #3f3f46; font-weight: bold; min-width: 48px; }
 .cal-source { font-size: 0.72em; color: #71717a; margin-top: 2px; }
 
+/* 予定の一覧（モーダル） */
+.cal-month-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.settings-panel .cal-month-nav h2 { margin-bottom: 0; }
+.cal-month-body { max-height: 52vh; overflow-y: auto; }
+.cal-day { padding: 8px 4px; border-bottom: 1px solid #f4f4f5; }
+.cal-day.past { opacity: 0.55; }
+.cal-day.today { background: #fffbeb; }
+.cal-day-title { font-size: 0.8em; font-weight: bold; color: #71717a; margin-bottom: 6px; }
+a.cal-item { text-decoration: none; color: inherit; margin-top: 4px; }
+
 /* 今日のタイムライン（予定＋今日期限のTODOの統合表示） */
 .timeline-list { display: flex; flex-direction: column; gap: 8px; }
 .timeline-item { display: flex; gap: 10px; padding: 8px 10px; background: #f4f4f5; border-radius: 8px; font-size: 0.88em; align-items: center; }
@@ -347,8 +357,8 @@ body.login-gate-open { overflow: hidden; }
 .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: none; align-items: flex-end; justify-content: center; z-index: 10; }
 .overlay.open { display: flex; }
 .settings-panel { background: #ffffff; width: 100%; max-width: 760px; border-radius: 16px 16px 0 0; padding: 20px 18px 28px; max-height: 85vh; overflow-y: auto; }
-#healthDetailOverlay, #weeklyForecastOverlay, #habitDetailOverlay { align-items: center; padding: 16px; }
-#healthDetailOverlay .settings-panel, #weeklyForecastOverlay .settings-panel, #habitDetailOverlay .settings-panel { border-radius: 16px; max-height: 80vh; }
+#healthDetailOverlay, #weeklyForecastOverlay, #habitDetailOverlay, #calendarListOverlay { align-items: center; padding: 16px; }
+#healthDetailOverlay .settings-panel, #weeklyForecastOverlay .settings-panel, #habitDetailOverlay .settings-panel, #calendarListOverlay .settings-panel { border-radius: 16px; max-height: 80vh; }
 .settings-panel h2 { font-size: 1.05em; margin-bottom: 14px; color: #18181b; }
 .field-group { margin-bottom: 16px; }
 .field-group label { display: block; font-size: 0.82em; font-weight: bold; color: #3f3f46; margin-bottom: 6px; }
@@ -430,8 +440,9 @@ body.login-gate-open { overflow: hidden; }
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" style="cursor:pointer;" onclick="if(!event.target.closest('button')) openCalendarList()">
       <div class="card-title">🗓 今日の予定（Googleカレンダー）</div>
+      <div class="card-sub">タップで予定の一覧を表示</div>
       <div id="calendarBody" aria-live="polite">
         <div class="status-msg">設定からGoogleカレンダーとの連携を行ってください</div>
         <button class="btn btn-primary" id="calConnectBtn" style="margin-top:8px;" onclick="connectGoogle()">Googleカレンダーに接続</button>
@@ -818,6 +829,22 @@ body.login-gate-open { overflow: hidden; }
     <div id="habitDetailBody"></div>
     <div class="settings-actions">
       <button class="btn btn-secondary" onclick="closeHabitDetail()">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- 予定の一覧（月ごと） -->
+<div class="overlay" id="calendarListOverlay" onclick="if(event.target===this) closeCalendarList()">
+  <div class="settings-panel">
+    <div class="cal-month-nav">
+      <button class="btn btn-secondary" aria-label="前の月" onclick="moveCalendarList(-1)">◀</button>
+      <h2 id="calendarListTitle"></h2>
+      <button class="btn btn-secondary" aria-label="次の月" onclick="moveCalendarList(1)">▶</button>
+    </div>
+    <div class="cal-month-body" id="calendarListBody" aria-live="polite"></div>
+    <div class="settings-actions">
+      <a class="btn btn-secondary" style="text-align:center;text-decoration:none;" href="https://calendar.google.com/calendar/" target="_blank" rel="noopener noreferrer">Googleで開く</a>
+      <button class="btn btn-secondary" onclick="closeCalendarList()">閉じる</button>
     </div>
   </div>
 </div>
@@ -3418,6 +3445,106 @@ function saveCalendarSelection() {
   loadTodayEvents();
 }
 
+// 選択中のカレンダーすべてから、指定した期間の予定を開始順に取得する
+async function fetchCalendarEvents(from, to) {
+  var resultsByCalendar = await Promise.all(getSelectedCalendars().map(function(cal) {
+    return gapi.client.calendar.events.list({
+      calendarId: cal.id,
+      timeMin: from.toISOString(),
+      timeMax: to.toISOString(),
+      singleEvents: true,
+      orderBy: 'startTime'
+    }).then(function(resp) {
+      return (resp.result.items || []).map(function(ev) {
+        ev._calendarName = cal.summary || cal.id;
+        return ev;
+      });
+    });
+  }));
+  return [].concat.apply([], resultsByCalendar).sort(function(a, b) {
+    var aTime = a.start.dateTime || a.start.date || '';
+    var bTime = b.start.dateTime || b.start.date || '';
+    return aTime < bTime ? -1 : aTime > bTime ? 1 : 0;
+  });
+}
+
+// ---------- 予定の一覧（月ごと） ----------
+var calendarListMonth = null; // 表示中の月の1日
+var calendarListRequest = 0;
+
+function openCalendarList() {
+  var now = new Date();
+  calendarListMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  document.getElementById('calendarListOverlay').classList.add('open');
+  loadCalendarMonth();
+}
+
+function closeCalendarList() {
+  document.getElementById('calendarListOverlay').classList.remove('open');
+}
+
+function moveCalendarList(diff) {
+  calendarListMonth = new Date(calendarListMonth.getFullYear(), calendarListMonth.getMonth() + diff, 1);
+  loadCalendarMonth();
+}
+
+async function loadCalendarMonth() {
+  var bodyEl = document.getElementById('calendarListBody');
+  var first = calendarListMonth;
+  var next = new Date(first.getFullYear(), first.getMonth() + 1, 1);
+  var request = ++calendarListRequest; // 月を続けて切り替えた時、古い月の結果で上書きしないための番号
+  document.getElementById('calendarListTitle').textContent = first.getFullYear() + '年' + (first.getMonth() + 1) + '月';
+  if (!gapiInited || !getValidCachedToken()) {
+    bodyEl.innerHTML = '<div class="status-msg">Googleにログインすると表示されます</div>' +
+      '<button class="btn btn-primary" onclick="closeCalendarList(); connectGoogle()">Googleに接続</button>';
+    return;
+  }
+  bodyEl.innerHTML = '<div class="status-msg">予定を読み込み中…</div>';
+  try {
+    var items = await fetchCalendarEvents(first, next);
+    if (request !== calendarListRequest) return;
+    bodyEl.innerHTML = calendarMonthHtml(items, fmtDateYMD(first));
+    var todayEl = bodyEl.querySelector('.cal-day:not(.past)');
+    bodyEl.scrollTop = todayEl ? todayEl.offsetTop - bodyEl.offsetTop : 0;
+  } catch (e) {
+    if (request !== calendarListRequest) return;
+    var detail = (e && e.result && e.result.error && e.result.error.message) || (e && e.message) || JSON.stringify(e);
+    logAppError('Googleカレンダー', detail);
+    bodyEl.innerHTML = '<div class="status-msg error">予定の取得に失敗しました：' + escHtml(detail) + '</div>' +
+      '<button class="btn btn-secondary" onclick="loadCalendarMonth()">再試行</button>';
+  }
+}
+
+function calendarMonthHtml(items, firstDate) {
+  if (items.length === 0) return '<div class="status-msg">この月の予定はありません</div>';
+  var today = todayDateStr();
+  var showCalendarName = getSelectedCalendars().length > 1;
+  var byDate = {};
+  items.forEach(function(ev) {
+    var start = ev.start.dateTime ? fmtDateYMD(new Date(ev.start.dateTime)) : ev.start.date;
+    // 終日の予定の終了日は「翌日」で返ってくるため、1日戻す
+    var endDate = new Date(ev.end.dateTime || ev.end.date + 'T00:00:00');
+    if (!ev.end.dateTime) endDate.setDate(endDate.getDate() - 1);
+    var end = fmtDateYMD(endDate);
+    var date = start < firstDate ? firstDate : start; // 前の月から続く予定は1日に表示する
+    var time = ev.start.dateTime
+      ? new Date(ev.start.dateTime).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) : '終日';
+    var tag = isValidHttpUrl(ev.htmlLink) ? 'a' : 'div';
+    (byDate[date] = byDate[date] || { html: '', end: end }).html +=
+      '<' + tag + ' class="cal-item"' + (tag === 'a' ? ' href="' + escHtml(ev.htmlLink) + '" target="_blank" rel="noopener noreferrer"' : '') + '>' +
+        '<div class="cal-time">' + time + '</div><div><div>' + escHtml(ev.summary || '（無題）') +
+        (end > start ? '（' + formatShortDate(start) + '〜' + formatShortDate(end) + '）' : '') + '</div>' +
+        (showCalendarName ? '<div class="cal-source">' + escHtml(ev._calendarName) + '</div>' : '') +
+      '</div></' + tag + '>';
+    if (end > byDate[date].end) byDate[date].end = end;
+  });
+  return Object.keys(byDate).sort().map(function(date) {
+    var state = date === today ? ' today' : byDate[date].end < today ? ' past' : '';
+    return '<div class="cal-day' + state + '"><div class="cal-day-title">' + formatDateWithDay(date) + (date === today ? ' 今日' : '') + '</div>' +
+      byDate[date].html + '</div>';
+  }).join('');
+}
+
 async function loadTodayEvents() {
   var bodyEl = document.getElementById('calendarBody');
   bodyEl.innerHTML = '<div class="status-msg">予定を読み込み中…</div>';
@@ -3425,29 +3552,8 @@ async function loadTodayEvents() {
     var now = new Date();
     var startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
     var endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
-    var calendars = getSelectedCalendars();
-    var showCalendarName = calendars.length > 1;
-
-    var resultsByCalendar = await Promise.all(calendars.map(function(cal) {
-      return gapi.client.calendar.events.list({
-        calendarId: cal.id,
-        timeMin: startOfDay.toISOString(),
-        timeMax: endOfDay.toISOString(),
-        singleEvents: true,
-        orderBy: 'startTime'
-      }).then(function(resp) {
-        return (resp.result.items || []).map(function(ev) {
-          ev._calendarName = cal.summary || cal.id;
-          return ev;
-        });
-      });
-    }));
-
-    var items = [].concat.apply([], resultsByCalendar).sort(function(a, b) {
-      var aTime = a.start.dateTime || a.start.date || '';
-      var bTime = b.start.dateTime || b.start.date || '';
-      return aTime < bTime ? -1 : aTime > bTime ? 1 : 0;
-    });
+    var showCalendarName = getSelectedCalendars().length > 1;
+    var items = await fetchCalendarEvents(startOfDay, endOfDay);
 
     todayEventsCache = items;
     renderTodayTimeline();
