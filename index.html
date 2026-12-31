@@ -169,6 +169,18 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
 .habit-detail-row.done .habit-detail-mark { color: #16a34a; font-weight: bold; }
 .habit-detail-note { flex: 1; min-width: 0; color: #52525b; word-break: break-all; }
 
+/* 体づくりプラン */
+.fitness-menu { font-size: 0.82em; color: #52525b; line-height: 1.7; white-space: pre-wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid #e4e4e7; }
+.fitness-next { font-size: 0.8em; color: #71717a; margin: 8px 0 12px; }
+.fitness-section { margin-top: 10px; }
+.fitness-row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; font-size: 0.85em; border-bottom: 1px solid #f4f4f5; }
+.fitness-row.today { background: #fffbeb; }
+.fitness-row input[type="checkbox"] { width: 18px; height: 18px; flex-shrink: 0; accent-color: #3f3f46; }
+.fitness-row-date { width: 68px; flex-shrink: 0; color: #71717a; }
+.fitness-row-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fitness-measure { display: inline-block; margin-right: 12px; }
+.fitness-row-diff { color: #71717a; font-size: 0.85em; }
+
 /* 集中タイマー（ポモドーロ） */
 .pomodoro-time { font-size: 2.2em; font-weight: bold; text-align: center; color: #3f3f46; letter-spacing: 0.02em; }
 .pomodoro-mode { font-size: 0.85em; text-align: center; color: #71717a; margin-top: 2px; }
@@ -571,6 +583,34 @@ body.login-gate-open { overflow: hidden; }
         <button class="btn btn-primary" onclick="addPackage()">追加</button>
       </div>
       <div class="package-list" id="packageList" aria-live="polite"></div>
+    </div>
+
+    <!-- 体づくりプラン -->
+    <div class="card">
+      <div class="card-title">🏃 体づくりプラン</div>
+      <div class="card-sub">今日のメニューの確認と、体重・腹囲の記録ができます</div>
+      <div id="fitnessToday" aria-live="polite"></div>
+      <div class="todo-add-row">
+        <input type="date" id="fitnessDateInput" aria-label="測った日">
+        <input type="number" id="fitnessWeightInput" placeholder="体重 kg" min="20" max="300" step="0.1" inputmode="decimal" aria-label="体重（kg）">
+        <input type="number" id="fitnessWaistInput" placeholder="腹囲 cm" min="30" max="200" step="0.1" inputmode="decimal" aria-label="腹囲（cm）">
+        <button class="btn btn-primary" onclick="addFitnessMeasure()">記録</button>
+      </div>
+      <div class="status-msg" id="fitnessMeasureStatus" aria-live="polite" style="padding:0;"></div>
+      <div id="fitnessMeasures"></div>
+      <div id="fitnessMonth"></div>
+      <div class="fitness-section">
+        <div class="todo-group-title" onclick="toggleFitnessEditor()"><span class="todo-group-arrow" id="fitnessEditorArrow">▶</span> 予定をまとめて入力・修正</div>
+        <div id="fitnessEditor" style="display:none;">
+          <div class="todo-add-row">
+            <input type="month" id="fitnessMonthInput" placeholder="2027-01" aria-label="入力する月" onchange="loadFitnessEditor()">
+          </div>
+          <textarea class="quick-memo-textarea" id="fitnessPlanInput" style="min-height:200px;" aria-label="予定とメニュー" placeholder="2,4,9 早歩き20分&#10;16 筋トレA&#10;&#10;[筋トレA]&#10;スクワット 10回×2"></textarea>
+          <div class="field-hint">「日にち（カンマ区切り） 内容」を1行ずつ書きます。[名前] の下に書いた行は、その名前で始まる予定のメニューとして表示されます</div>
+          <button class="btn btn-primary" style="margin-top:8px;" onclick="saveFitnessPlan()">この月の予定を保存</button>
+          <div class="status-msg" id="fitnessPlanStatus" aria-live="polite"></div>
+        </div>
+      </div>
     </div>
 
     <!-- 健康データ -->
@@ -1184,6 +1224,247 @@ function openHabitDetail(id) {
 
 function closeHabitDetail() {
   document.getElementById('habitDetailOverlay').classList.remove('open');
+}
+
+// ========== 体づくりプラン ==========
+// 公開リポジトリのため、予定・メニュー・体重などの中身はコードに書かず、画面から入力して
+// localStorageと非公開のスプレッドシート（AppSync）だけに保存する
+var FITNESS_KEY = 'dashboardFitness';
+var fitnessMeasuresCollapsed = true;
+var fitnessMonthCollapsed = true;
+
+// plans: {'YYYY-MM': 入力した文章}、done: {'YYYY-MM-DD|内容': true}、measures: {'YYYY-MM-DD': {weight, waist}}
+function loadFitness() {
+  var f;
+  try {
+    f = JSON.parse(localStorage.getItem(FITNESS_KEY)) || {};
+  } catch (e) {
+    f = {};
+  }
+  return { plans: f.plans || {}, done: f.done || {}, measures: f.measures || {} };
+}
+function saveFitnessLocalOnly(f) {
+  localStorage.setItem(FITNESS_KEY, JSON.stringify(f));
+}
+function saveFitness(f) {
+  saveFitnessLocalOnly(f);
+  pushSyncData();
+}
+
+// 入力された文章を、日付ごとの予定とメニューに分解する。読み取れない行はerrorsに入れる
+function parseFitnessPlan(month, text) {
+  var result = { items: [], menus: {}, errors: [] };
+  var ym = month.split('-');
+  var lastDay = new Date(Number(ym[0]), Number(ym[1]), 0).getDate();
+  var menu = null;
+  String(text || '').split('\n').forEach(function(raw, i) {
+    var line = raw.trim();
+    if (!line) return;
+    var head = line.match(/^[\[［【](.+)[\]］】]$/);
+    if (head) {
+      menu = head[1].trim();
+      result.menus[menu] = [];
+      return;
+    }
+    if (menu !== null) {
+      result.menus[menu].push(line);
+      return;
+    }
+    // スマホで入力しやすいよう、全角の数字・カンマも受け付ける
+    var half = line.replace(/[０-９]/g, function(c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+    var m = half.match(/^(\d{1,2}(?:\s*[,、，]\s*\d{1,2})*)\s+(.+)$/);
+    var days = m ? m[1].split(/[,、，]/).map(Number) : [];
+    if (!m || days.some(function(d) { return d < 1 || d > lastDay; })) {
+      result.errors.push((i + 1) + '行目「' + line + '」');
+      return;
+    }
+    days.forEach(function(d) {
+      result.items.push({ date: month + '-' + String(d).padStart(2, '0'), text: m[2] });
+    });
+  });
+  result.items.sort(function(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+  return result;
+}
+
+function fitnessMenuFor(plan, text) {
+  var name = Object.keys(plan.menus).filter(function(n) { return text.indexOf(n) === 0; })
+    .sort(function(a, b) { return b.length - a.length; })[0];
+  return name ? plan.menus[name].join('\n') : '';
+}
+
+function formatDateWithDay(dateStr) {
+  var p = dateStr.split('-').map(Number);
+  return p[1] + '/' + p[2] + '(' + '日月火水木金土'[new Date(p[0], p[1] - 1, p[2]).getDay()] + ')';
+}
+
+function fitnessCheckbox(f, item, index, disabled) {
+  return '<input type="checkbox" ' + (f.done[item.date + '|' + item.text] ? 'checked ' : '') + (disabled ? 'disabled ' : '') +
+    'aria-label="' + escHtml(formatDateWithDay(item.date) + ' ' + item.text) + 'を実施済みにする" ' +
+    'onchange="toggleFitnessDone(\'' + item.date + '\', ' + index + ')">';
+}
+
+function renderFitness() {
+  var todayEl = document.getElementById('fitnessToday');
+  if (!todayEl) return;
+  var f = loadFitness();
+  var today = todayDateStr();
+  var month = today.slice(0, 7);
+  var plan = parseFitnessPlan(month, f.plans[month]);
+
+  var dateInput = document.getElementById('fitnessDateInput');
+  if (!dateInput.value) dateInput.value = today;
+
+  // 今日のメニューと、次の予定（来月分も含めて探す）
+  var todayHtml = plan.items.map(function(item, i) {
+    if (item.date !== today) return '';
+    var menu = fitnessMenuFor(plan, item.text);
+    return '<div class="habit-item" style="margin-bottom:8px;"><div class="habit-row">' + fitnessCheckbox(f, item, i, false) +
+      '<div class="habit-main" style="cursor:default;"><div class="habit-title">' + escHtml(item.text) + '</div></div></div>' +
+      (menu ? '<div class="fitness-menu">' + escHtml(menu) + '</div>' : '') + '</div>';
+  }).join('');
+  var next = null;
+  Object.keys(f.plans).filter(function(m) { return m >= month; }).sort().some(function(m) {
+    next = parseFitnessPlan(m, f.plans[m]).items.find(function(x) { return x.date > today; }) || null;
+    return next;
+  });
+  todayEl.innerHTML = (todayHtml || '<div class="status-msg">' +
+      (Object.keys(f.plans).length ? '今日の予定はありません' : '予定はまだ登録されていません。下の「予定をまとめて入力・修正」から登録できます') + '</div>') +
+    (next ? '<div class="fitness-next">次：' + formatDateWithDay(next.date) + ' ' + escHtml(next.text) + '</div>' : '');
+
+  renderFitnessMonth(f, plan, today);
+  renderFitnessMeasures(f);
+}
+
+function renderFitnessMonth(f, plan, today) {
+  var el = document.getElementById('fitnessMonth');
+  if (plan.items.length === 0) { el.innerHTML = ''; return; }
+  var html = '<div class="fitness-section"><div class="todo-group-title" onclick="toggleFitnessMonth()">' +
+    '<span class="todo-group-arrow">' + (fitnessMonthCollapsed ? '▶' : '▼') + '</span> 今月の予定 <span class="todo-group-count">' + plan.items.length + '件</span></div>';
+  if (!fitnessMonthCollapsed) {
+    html += plan.items.map(function(item, i) {
+      return '<div class="fitness-row' + (item.date === today ? ' today' : '') + '">' + fitnessCheckbox(f, item, i, item.date > today) +
+        '<span class="fitness-row-date">' + formatDateWithDay(item.date) + '</span>' +
+        '<span class="fitness-row-text">' + escHtml(item.text) + '</span></div>';
+    }).join('');
+  }
+  el.innerHTML = html + '</div>';
+}
+
+// 記録の一覧。それぞれ1つ前の記録との差も表示する
+function renderFitnessMeasures(f) {
+  var el = document.getElementById('fitnessMeasures');
+  var dates = Object.keys(f.measures).sort();
+  if (dates.length === 0) { el.innerHTML = ''; return; }
+  var prev = {};
+  function part(label, key, unit, rec) {
+    if (rec[key] == null) return '';
+    var diff = prev[key] == null ? null : Math.round((rec[key] - prev[key]) * 10) / 10;
+    prev[key] = rec[key];
+    return '<span class="fitness-measure">' + label + ' ' + escHtml(rec[key]) + unit +
+      (diff === null ? '' : ' <span class="fitness-row-diff">(' + (diff > 0 ? '+' : diff < 0 ? '−' : '±') + Math.abs(diff) + ')</span>') + '</span>';
+  }
+  var rows = dates.map(function(d) {
+    var rec = f.measures[d];
+    var text = [part('体重', 'weight', 'kg', rec), part('腹囲', 'waist', 'cm', rec)].join('');
+    return '<div class="fitness-row"><span class="fitness-row-date">' + formatDateWithDay(d) + '</span>' +
+      '<span class="fitness-row-text">' + text + '</span>' +
+      '<button class="todo-del-btn" aria-label="' + formatDateWithDay(d) + 'の記録を削除" onclick="deleteFitnessMeasure(\'' + d + '\')">✕</button></div>';
+  }).reverse();
+  el.innerHTML = '<div class="fitness-section">' + rows[0] +
+    (rows.length > 1
+      ? '<div class="todo-group-title" onclick="toggleFitnessMeasures()"><span class="todo-group-arrow">' + (fitnessMeasuresCollapsed ? '▶' : '▼') +
+        '</span> これまでの記録 <span class="todo-group-count">' + (rows.length - 1) + '件</span></div>' +
+        (fitnessMeasuresCollapsed ? '' : rows.slice(1).join(''))
+      : '') + '</div>';
+}
+
+function toggleFitnessMonth() { fitnessMonthCollapsed = !fitnessMonthCollapsed; renderFitness(); }
+function toggleFitnessMeasures() { fitnessMeasuresCollapsed = !fitnessMeasuresCollapsed; renderFitness(); }
+
+function toggleFitnessDone(date, index) {
+  var f = loadFitness();
+  var month = date.slice(0, 7);
+  var item = parseFitnessPlan(month, f.plans[month]).items[index];
+  if (!item || item.date !== date) { renderFitness(); return; }
+  var key = item.date + '|' + item.text;
+  if (f.done[key]) delete f.done[key]; else f.done[key] = true;
+  saveFitness(f);
+  renderFitness();
+}
+
+function addFitnessMeasure() {
+  var date = document.getElementById('fitnessDateInput').value;
+  var weightInput = document.getElementById('fitnessWeightInput');
+  var waistInput = document.getElementById('fitnessWaistInput');
+  var statusEl = document.getElementById('fitnessMeasureStatus');
+  var weight = weightInput.value === '' ? null : Number(weightInput.value);
+  var waist = waistInput.value === '' ? null : Number(waistInput.value);
+  var error = '';
+  if (!date) error = '測った日を入力してください';
+  else if (date > todayDateStr()) error = '測った日に未来の日付は使えません';
+  else if (weight === null && waist === null) error = '体重か腹囲を入力してください';
+  else if (weight !== null && !(weight >= 20 && weight <= 300)) error = '体重は20〜300kgで入力してください';
+  else if (waist !== null && !(waist >= 30 && waist <= 200)) error = '腹囲は30〜200cmで入力してください';
+  statusEl.textContent = error;
+  statusEl.className = error ? 'status-msg error' : 'status-msg';
+  if (error) return;
+  var f = loadFitness();
+  var rec = f.measures[date] || {};
+  if (weight !== null) rec.weight = weight;
+  if (waist !== null) rec.waist = waist;
+  f.measures[date] = rec;
+  saveFitness(f);
+  weightInput.value = '';
+  waistInput.value = '';
+  document.getElementById('fitnessDateInput').value = todayDateStr();
+  renderFitness();
+}
+
+function deleteFitnessMeasure(date) {
+  if (!window.confirm(formatDateWithDay(date) + 'の記録を削除しますか？')) return;
+  var f = loadFitness();
+  delete f.measures[date];
+  saveFitness(f);
+  renderFitness();
+}
+
+function toggleFitnessEditor() {
+  var el = document.getElementById('fitnessEditor');
+  var open = el.style.display === 'none';
+  el.style.display = open ? '' : 'none';
+  document.getElementById('fitnessEditorArrow').textContent = open ? '▼' : '▶';
+  if (!open) return;
+  var monthInput = document.getElementById('fitnessMonthInput');
+  if (!monthInput.value) monthInput.value = todayDateStr().slice(0, 7);
+  loadFitnessEditor();
+}
+
+function setFitnessPlanStatus(text, isError) {
+  var el = document.getElementById('fitnessPlanStatus');
+  el.textContent = text;
+  el.className = isError ? 'status-msg error' : 'status-msg';
+}
+
+function loadFitnessEditor() {
+  var month = document.getElementById('fitnessMonthInput').value;
+  document.getElementById('fitnessPlanInput').value = loadFitness().plans[month] || '';
+  setFitnessPlanStatus('');
+}
+
+function saveFitnessPlan() {
+  var month = document.getElementById('fitnessMonthInput').value;
+  var text = document.getElementById('fitnessPlanInput').value.trim();
+  if (!/^\d{4}-\d{2}$/.test(month)) { setFitnessPlanStatus('月を「2027-01」の形で選んでください', true); return; }
+  var parsed = parseFitnessPlan(month, text);
+  if (parsed.errors.length) {
+    setFitnessPlanStatus('読み取れない行があるため、保存していません：' + parsed.errors.join('、'), true);
+    return;
+  }
+  var f = loadFitness();
+  if (text) f.plans[month] = text; else delete f.plans[month];
+  saveFitness(f);
+  setFitnessPlanStatus(text ? parsed.items.length + '件の予定を保存しました' : 'この月の予定を消しました');
+  renderFitness();
 }
 
 // ========== よく使うリンク（ブックマーク） ==========
@@ -2711,7 +2992,8 @@ function exportBackup() {
     dashboardExpenses: loadExpenses(),
     dashboardAnniversaries: loadAnniversaries(),
     dashboardPackages: loadPackages(),
-    dashboardShoppingList: loadShoppingItems()
+    dashboardShoppingList: loadShoppingItems(),
+    dashboardFitness: loadFitness()
   };
   var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   var url = URL.createObjectURL(blob);
@@ -2756,6 +3038,7 @@ function importBackup(event) {
       localStorage.setItem(PACKAGE_KEY, JSON.stringify(payload.dashboardPackages || []));
       localStorage.setItem(SHOPPING_KEY, JSON.stringify(payload.dashboardShoppingList || []));
       localStorage.setItem(EXPENSE_KEY, JSON.stringify(payload.dashboardExpenses || []));
+      localStorage.setItem(FITNESS_KEY, JSON.stringify(payload.dashboardFitness || {}));
       statusEl.textContent = '復元しました。ページを再読み込みします…';
       statusEl.className = 'status-msg';
       setTimeout(function() { location.reload(); }, 800);
@@ -3160,6 +3443,8 @@ async function pullSyncData() {
     saveAnniversariesLocalOnly(data.anniversaries || []);
     savePackagesLocalOnly(data.packages || []);
     saveShoppingItemsLocalOnly(data.shoppingList || []);
+    // 更新前の画面を開いている端末が書き込むとfitnessが抜けるため、その場合は手元の記録を残す
+    if (data.fitness) saveFitnessLocalOnly(data.fitness);
     renderTodos();
     loadQuickMemo();
     renderCountdowns();
@@ -3168,6 +3453,7 @@ async function pullSyncData() {
     renderAnniversaries();
     renderPackages();
     renderShoppingList();
+    renderFitness();
     setSyncStatus('他の端末のデータと同期しました');
     recordSyncSuccess();
     await applyAtlasInbox();
@@ -3192,6 +3478,7 @@ async function pushSyncData() {
       anniversaries: loadAnniversaries(),
       packages: loadPackages(),
       shoppingList: loadShoppingItems(),
+      fitness: loadFitness(),
       updatedAt: new Date().toISOString()
     });
     await gapi.client.sheets.spreadsheets.values.update({
@@ -3423,6 +3710,7 @@ renderBookmarks();
 renderExpenses();
 renderPackages();
 renderShoppingList();
+renderFitness();
 renderPomodoro();
 renderLastSyncTime();
 loadQuickMemo();
