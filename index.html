@@ -170,12 +170,13 @@ body { font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP'
 .habit-detail-note { flex: 1; min-width: 0; color: #52525b; word-break: break-all; }
 
 /* 体づくりプラン */
-.fitness-menu { font-size: 0.82em; color: #52525b; line-height: 1.7; white-space: pre-wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid #e4e4e7; }
-.fitness-next { font-size: 0.8em; color: #71717a; margin: 8px 0 12px; }
-.fitness-section { margin-top: 10px; }
+.fitness-toggle { cursor: pointer; user-select: none; touch-action: manipulation; margin-bottom: 0; }
+.fitness-body { margin-top: 12px; }
+.fitness-section { margin-top: 14px; padding-top: 12px; border-top: 1px solid #e4e4e7; }
+.fitness-label { display: block; font-size: 0.82em; font-weight: bold; color: #3f3f46; margin: 10px 0 6px; }
+.fitness-times { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.fitness-times input { width: 100%; min-width: 0; padding: 10px 12px; border: 1.5px solid #d4d4d8; border-radius: 8px; font-size: 0.9em; font-family: inherit; background: #f4f4f5; color: #18181b; }
 .fitness-row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; font-size: 0.85em; border-bottom: 1px solid #f4f4f5; }
-.fitness-row.today { background: #fffbeb; }
-.fitness-row input[type="checkbox"] { width: 18px; height: 18px; flex-shrink: 0; accent-color: #3f3f46; }
 .fitness-row-date { width: 68px; flex-shrink: 0; color: #71717a; }
 .fitness-row-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .fitness-measure { display: inline-block; margin-right: 12px; }
@@ -587,27 +588,40 @@ body.login-gate-open { overflow: hidden; }
 
     <!-- 体づくりプラン -->
     <div class="card">
-      <div class="card-title">🏃 体づくりプラン</div>
-      <div class="card-sub">今日のメニューの確認と、体重・腹囲の記録ができます</div>
-      <div id="fitnessToday" aria-live="polite"></div>
-      <div class="todo-add-row">
-        <input type="date" id="fitnessDateInput" aria-label="測った日">
-        <input type="number" id="fitnessWeightInput" placeholder="体重 kg" min="20" max="300" step="0.1" inputmode="decimal" aria-label="体重（kg）">
-        <input type="number" id="fitnessWaistInput" placeholder="腹囲 cm" min="30" max="200" step="0.1" inputmode="decimal" aria-label="腹囲（cm）">
-        <button class="btn btn-primary" onclick="addFitnessMeasure()">記録</button>
-      </div>
-      <div class="status-msg" id="fitnessMeasureStatus" aria-live="polite" style="padding:0;"></div>
-      <div id="fitnessMeasures"></div>
-      <div id="fitnessMonth"></div>
-      <div class="fitness-section">
-        <div class="todo-group-title" onclick="toggleFitnessEditor()"><span class="todo-group-arrow" id="fitnessEditorArrow">▶</span> 予定をまとめて入力・修正</div>
-        <div id="fitnessEditor" style="display:none;">
-          <div class="todo-add-row">
-            <input type="month" id="fitnessMonthInput" placeholder="2027-01" aria-label="入力する月" onchange="loadFitnessEditor()">
+      <div class="card-title fitness-toggle" onclick="toggleFitnessCard()">🏃 体づくりプラン <span class="todo-group-arrow" id="fitnessArrow">▶</span></div>
+      <div class="fitness-body" id="fitnessCardBody" style="display:none;">
+        <div class="todo-add-row">
+          <input type="date" id="fitnessDateInput" aria-label="測った日">
+          <input type="number" id="fitnessWeightInput" placeholder="体重 kg" min="20" max="300" step="0.1" inputmode="decimal" aria-label="体重（kg）">
+          <input type="number" id="fitnessWaistInput" placeholder="腹囲 cm" min="30" max="200" step="0.1" inputmode="decimal" aria-label="腹囲（cm）">
+          <button class="btn btn-primary" onclick="addFitnessMeasure()">記録</button>
+        </div>
+        <div class="status-msg" id="fitnessMeasureStatus" aria-live="polite" style="padding:0;"></div>
+        <div id="fitnessMeasures"></div>
+
+        <div class="fitness-section">
+          <div class="card-sub" style="margin-top:0;">シフトから1か月分の運動の予定を作り、Googleカレンダーに登録します</div>
+          <div class="fitness-times">
+            <div><label class="fitness-label" for="fitnessMonthInput">月</label>
+              <input type="month" id="fitnessMonthInput" placeholder="2027-01" onchange="loadFitnessForm()"></div>
+            <div><label class="fitness-label" for="fitnessStrengthStart">筋トレを始める日</label>
+              <input type="date" id="fitnessStrengthStart"></div>
+            <div><label class="fitness-label" for="fitnessWorkTime">出勤日の開始時刻</label>
+              <input type="time" id="fitnessWorkTime"></div>
+            <div><label class="fitness-label" for="fitnessOffTime">休みの日の開始時刻</label>
+              <input type="time" id="fitnessOffTime"></div>
           </div>
-          <textarea class="quick-memo-textarea" id="fitnessPlanInput" style="min-height:200px;" aria-label="予定とメニュー" placeholder="2,4,9 早歩き20分&#10;16 筋トレA&#10;&#10;[筋トレA]&#10;スクワット 10回×2"></textarea>
-          <div class="field-hint">「日にち（カンマ区切り） 内容」を1行ずつ書きます。[名前] の下に書いた行は、その名前で始まる予定のメニューとして表示されます</div>
-          <button class="btn btn-primary" style="margin-top:8px;" onclick="saveFitnessPlan()">この月の予定を保存</button>
+          <div class="field-hint">「筋トレを始める日」が空欄の間は、早歩きだけの予定になります。運動を控えるように言われているときは空欄にしてください</div>
+          <label class="fitness-label" for="fitnessShiftInput">出勤日</label>
+          <textarea class="quick-memo-textarea" id="fitnessShiftInput" style="min-height:60px;" placeholder="例：2,3,4,5,8-11"></textarea>
+          <button class="btn btn-secondary" style="margin-top:8px;" onclick="generateFitnessPlan()">シフトから予定を作る</button>
+
+          <label class="fitness-label" for="fitnessPlanInput">予定（登録前に書き直せます）</label>
+          <textarea class="quick-memo-textarea" id="fitnessPlanInput" placeholder="2,4,9 早歩き20分&#10;6 通院"></textarea>
+          <div class="field-hint">「早歩き」「筋トレ」以外の行は終日の予定になります。予定を作り直しても消えず、その日には運動を入れません</div>
+          <label class="fitness-label" for="fitnessMenuInput">筋トレのメニュー（予定の説明欄に入ります）</label>
+          <textarea class="quick-memo-textarea" id="fitnessMenuInput" placeholder="[筋トレA]&#10;スクワット 10回×2&#10;&#10;[筋トレB]&#10;プランク 20秒×2"></textarea>
+          <button class="btn btn-primary" id="fitnessRegisterBtn" style="margin-top:8px;" onclick="registerFitnessPlan()">Googleカレンダーに登録</button>
           <div class="status-msg" id="fitnessPlanStatus" aria-live="polite"></div>
         </div>
       </div>
@@ -1231,9 +1245,8 @@ function closeHabitDetail() {
 // localStorageと非公開のスプレッドシート（AppSync）だけに保存する
 var FITNESS_KEY = 'dashboardFitness';
 var fitnessMeasuresCollapsed = true;
-var fitnessMonthCollapsed = true;
 
-// plans: {'YYYY-MM': 入力した文章}、done: {'YYYY-MM-DD|内容': true}、measures: {'YYYY-MM-DD': {weight, waist}}
+// plans / shifts: {'YYYY-MM': 入力した文章}、measures: {'YYYY-MM-DD': {weight, waist}}
 function loadFitness() {
   var f;
   try {
@@ -1241,7 +1254,11 @@ function loadFitness() {
   } catch (e) {
     f = {};
   }
-  return { plans: f.plans || {}, done: f.done || {}, measures: f.measures || {} };
+  return {
+    plans: f.plans || {}, shifts: f.shifts || {}, measures: f.measures || {},
+    menus: f.menus || '', strengthStart: f.strengthStart || '',
+    workTime: f.workTime || '20:00', offTime: f.offTime || '10:00'
+  };
 }
 function saveFitnessLocalOnly(f) {
   localStorage.setItem(FITNESS_KEY, JSON.stringify(f));
@@ -1251,103 +1268,32 @@ function saveFitness(f) {
   pushSyncData();
 }
 
-// 入力された文章を、日付ごとの予定とメニューに分解する。読み取れない行はerrorsに入れる
-function parseFitnessPlan(month, text) {
-  var result = { items: [], menus: {}, errors: [] };
-  var ym = month.split('-');
-  var lastDay = new Date(Number(ym[0]), Number(ym[1]), 0).getDate();
-  var menu = null;
-  String(text || '').split('\n').forEach(function(raw, i) {
-    var line = raw.trim();
-    if (!line) return;
-    var head = line.match(/^[\[［【](.+)[\]］】]$/);
-    if (head) {
-      menu = head[1].trim();
-      result.menus[menu] = [];
-      return;
-    }
-    if (menu !== null) {
-      result.menus[menu].push(line);
-      return;
-    }
-    // スマホで入力しやすいよう、全角の数字・カンマも受け付ける
-    var half = line.replace(/[０-９]/g, function(c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
-    var m = half.match(/^(\d{1,2}(?:\s*[,、，]\s*\d{1,2})*)\s+(.+)$/);
-    var days = m ? m[1].split(/[,、，]/).map(Number) : [];
-    if (!m || days.some(function(d) { return d < 1 || d > lastDay; })) {
-      result.errors.push((i + 1) + '行目「' + line + '」');
-      return;
-    }
-    days.forEach(function(d) {
-      result.items.push({ date: month + '-' + String(d).padStart(2, '0'), text: m[2] });
-    });
-  });
-  result.items.sort(function(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
-  return result;
+function renderFitness() {
+  var dateInput = document.getElementById('fitnessDateInput');
+  if (!dateInput) return;
+  if (!dateInput.value) dateInput.value = todayDateStr();
+  renderFitnessMeasures(loadFitness());
 }
 
-function fitnessMenuFor(plan, text) {
-  var name = Object.keys(plan.menus).filter(function(n) { return text.indexOf(n) === 0; })
-    .sort(function(a, b) { return b.length - a.length; })[0];
-  return name ? plan.menus[name].join('\n') : '';
+function toggleFitnessCard() {
+  var el = document.getElementById('fitnessCardBody');
+  var open = el.style.display === 'none';
+  el.style.display = open ? '' : 'none';
+  document.getElementById('fitnessArrow').textContent = open ? '▼' : '▶';
+  if (!open) return;
+  var monthInput = document.getElementById('fitnessMonthInput');
+  if (!monthInput.value) {
+    // 月末は翌月の予定を作ることが多いため、25日以降は翌月を初期値にする
+    var d = new Date();
+    if (d.getDate() >= 25) d = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+    monthInput.value = fmtDateYMD(d).slice(0, 7);
+  }
+  loadFitnessForm();
 }
 
 function formatDateWithDay(dateStr) {
   var p = dateStr.split('-').map(Number);
   return p[1] + '/' + p[2] + '(' + '日月火水木金土'[new Date(p[0], p[1] - 1, p[2]).getDay()] + ')';
-}
-
-function fitnessCheckbox(f, item, index, disabled) {
-  return '<input type="checkbox" ' + (f.done[item.date + '|' + item.text] ? 'checked ' : '') + (disabled ? 'disabled ' : '') +
-    'aria-label="' + escHtml(formatDateWithDay(item.date) + ' ' + item.text) + 'を実施済みにする" ' +
-    'onchange="toggleFitnessDone(\'' + item.date + '\', ' + index + ')">';
-}
-
-function renderFitness() {
-  var todayEl = document.getElementById('fitnessToday');
-  if (!todayEl) return;
-  var f = loadFitness();
-  var today = todayDateStr();
-  var month = today.slice(0, 7);
-  var plan = parseFitnessPlan(month, f.plans[month]);
-
-  var dateInput = document.getElementById('fitnessDateInput');
-  if (!dateInput.value) dateInput.value = today;
-
-  // 今日のメニューと、次の予定（来月分も含めて探す）
-  var todayHtml = plan.items.map(function(item, i) {
-    if (item.date !== today) return '';
-    var menu = fitnessMenuFor(plan, item.text);
-    return '<div class="habit-item" style="margin-bottom:8px;"><div class="habit-row">' + fitnessCheckbox(f, item, i, false) +
-      '<div class="habit-main" style="cursor:default;"><div class="habit-title">' + escHtml(item.text) + '</div></div></div>' +
-      (menu ? '<div class="fitness-menu">' + escHtml(menu) + '</div>' : '') + '</div>';
-  }).join('');
-  var next = null;
-  Object.keys(f.plans).filter(function(m) { return m >= month; }).sort().some(function(m) {
-    next = parseFitnessPlan(m, f.plans[m]).items.find(function(x) { return x.date > today; }) || null;
-    return next;
-  });
-  todayEl.innerHTML = (todayHtml || '<div class="status-msg">' +
-      (Object.keys(f.plans).length ? '今日の予定はありません' : '予定はまだ登録されていません。下の「予定をまとめて入力・修正」から登録できます') + '</div>') +
-    (next ? '<div class="fitness-next">次：' + formatDateWithDay(next.date) + ' ' + escHtml(next.text) + '</div>' : '');
-
-  renderFitnessMonth(f, plan, today);
-  renderFitnessMeasures(f);
-}
-
-function renderFitnessMonth(f, plan, today) {
-  var el = document.getElementById('fitnessMonth');
-  if (plan.items.length === 0) { el.innerHTML = ''; return; }
-  var html = '<div class="fitness-section"><div class="todo-group-title" onclick="toggleFitnessMonth()">' +
-    '<span class="todo-group-arrow">' + (fitnessMonthCollapsed ? '▶' : '▼') + '</span> 今月の予定 <span class="todo-group-count">' + plan.items.length + '件</span></div>';
-  if (!fitnessMonthCollapsed) {
-    html += plan.items.map(function(item, i) {
-      return '<div class="fitness-row' + (item.date === today ? ' today' : '') + '">' + fitnessCheckbox(f, item, i, item.date > today) +
-        '<span class="fitness-row-date">' + formatDateWithDay(item.date) + '</span>' +
-        '<span class="fitness-row-text">' + escHtml(item.text) + '</span></div>';
-    }).join('');
-  }
-  el.innerHTML = html + '</div>';
 }
 
 // 記録の一覧。それぞれ1つ前の記録との差も表示する
@@ -1378,19 +1324,7 @@ function renderFitnessMeasures(f) {
       : '') + '</div>';
 }
 
-function toggleFitnessMonth() { fitnessMonthCollapsed = !fitnessMonthCollapsed; renderFitness(); }
 function toggleFitnessMeasures() { fitnessMeasuresCollapsed = !fitnessMeasuresCollapsed; renderFitness(); }
-
-function toggleFitnessDone(date, index) {
-  var f = loadFitness();
-  var month = date.slice(0, 7);
-  var item = parseFitnessPlan(month, f.plans[month]).items[index];
-  if (!item || item.date !== date) { renderFitness(); return; }
-  var key = item.date + '|' + item.text;
-  if (f.done[key]) delete f.done[key]; else f.done[key] = true;
-  saveFitness(f);
-  renderFitness();
-}
 
 function addFitnessMeasure() {
   var date = document.getElementById('fitnessDateInput').value;
@@ -1428,43 +1362,335 @@ function deleteFitnessMeasure(date) {
   renderFitness();
 }
 
-function toggleFitnessEditor() {
-  var el = document.getElementById('fitnessEditor');
-  var open = el.style.display === 'none';
-  el.style.display = open ? '' : 'none';
-  document.getElementById('fitnessEditorArrow').textContent = open ? '▼' : '▶';
-  if (!open) return;
-  var monthInput = document.getElementById('fitnessMonthInput');
-  if (!monthInput.value) monthInput.value = todayDateStr().slice(0, 7);
-  loadFitnessEditor();
-}
-
 function setFitnessPlanStatus(text, isError) {
   var el = document.getElementById('fitnessPlanStatus');
   el.textContent = text;
   el.className = isError ? 'status-msg error' : 'status-msg';
 }
 
-function loadFitnessEditor() {
+function loadFitnessForm() {
+  var f = loadFitness();
   var month = document.getElementById('fitnessMonthInput').value;
-  document.getElementById('fitnessPlanInput').value = loadFitness().plans[month] || '';
+  document.getElementById('fitnessShiftInput').value = f.shifts[month] || '';
+  document.getElementById('fitnessPlanInput').value = f.plans[month] || '';
+  document.getElementById('fitnessMenuInput').value = f.menus;
+  document.getElementById('fitnessStrengthStart').value = f.strengthStart;
+  document.getElementById('fitnessWorkTime').value = f.workTime;
+  document.getElementById('fitnessOffTime').value = f.offTime;
   setFitnessPlanStatus('');
 }
 
-function saveFitnessPlan() {
+// 入力欄の内容をすべて保存する。月が正しくなければnullを返す
+function saveFitnessForm() {
   var month = document.getElementById('fitnessMonthInput').value;
-  var text = document.getElementById('fitnessPlanInput').value.trim();
-  if (!/^\d{4}-\d{2}$/.test(month)) { setFitnessPlanStatus('月を「2027-01」の形で選んでください', true); return; }
-  var parsed = parseFitnessPlan(month, text);
-  if (parsed.errors.length) {
-    setFitnessPlanStatus('読み取れない行があるため、保存していません：' + parsed.errors.join('、'), true);
-    return;
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+    setFitnessPlanStatus('月を「2027-01」の形で選んでください', true);
+    return null;
   }
   var f = loadFitness();
-  if (text) f.plans[month] = text; else delete f.plans[month];
+  f.shifts[month] = document.getElementById('fitnessShiftInput').value.trim();
+  f.plans[month] = document.getElementById('fitnessPlanInput').value.trim();
+  f.menus = document.getElementById('fitnessMenuInput').value.trim();
+  f.strengthStart = document.getElementById('fitnessStrengthStart').value;
+  f.workTime = document.getElementById('fitnessWorkTime').value || '20:00';
+  f.offTime = document.getElementById('fitnessOffTime').value || '10:00';
   saveFitness(f);
-  setFitnessPlanStatus(text ? parsed.items.length + '件の予定を保存しました' : 'この月の予定を消しました');
-  renderFitness();
+  return month;
+}
+
+// スマホで入力しやすいよう、全角の数字も受け付ける
+function toHalfDigits(text) {
+  return String(text || '').replace(/[０-９]/g, function(c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+}
+function lastDayOfMonth(month) {
+  var ym = month.split('-').map(Number);
+  return new Date(ym[0], ym[1], 0).getDate();
+}
+function isFitnessExercise(text) {
+  return /^(早歩き|筋トレ)/.test(text);
+}
+
+// 「2027年1月出勤日 1月2,3,4,8-11」のような文章から出勤日の一覧を取り出す
+function parseShiftDays(month, text) {
+  var half = toHalfDigits(text);
+  var wrongMonth = (half.match(/\d{1,2}(?=月)/g) || []).find(function(m) { return Number(m) !== Number(month.slice(5)); });
+  if (wrongMonth) return { error: '出勤日に「' + wrongMonth + '月」とありますが、選んでいる月は' + Number(month.slice(5)) + '月です' };
+  var last = lastDayOfMonth(month);
+  var days = [];
+  var bad = null;
+  half.replace(/\d{4}年/g, ' ').replace(/\d{1,2}月/g, ' ').replace(/出勤日?|日|[:：]/g, ' ')
+    .replace(/\s*[-~〜～]\s*/g, '-').split(/[\s,、，.．・]+/).filter(Boolean).forEach(function(t) {
+      var m = t.match(/^(\d{1,2})(?:-(\d{1,2}))?$/);
+      var from = m && Number(m[1]);
+      var to = m && Number(m[2] || m[1]);
+      if (!m || from < 1 || to > last || from > to) { bad = bad || t; return; }
+      for (var d = from; d <= to; d++) if (days.indexOf(d) < 0) days.push(d);
+    });
+  if (bad) return { error: '出勤日の「' + bad + '」を読み取れません。「2,3,4,8-11」のように入力してください' };
+  if (!days.length) return { error: '出勤日を入力してください' };
+  return { days: days };
+}
+
+// 予定の文章を日付ごとに分解する。読み取れない行はerrorsに入れる
+function parseFitnessPlan(month, text) {
+  var result = { items: [], errors: [] };
+  var last = lastDayOfMonth(month);
+  toHalfDigits(text).split('\n').forEach(function(raw, i) {
+    var line = raw.trim();
+    if (!line) return;
+    var m = line.match(/^(\d{1,2}(?:\s*[,、，]\s*\d{1,2})*)\s+(.+)$/);
+    var days = m ? m[1].split(/[,、，]/).map(Number) : [];
+    if (!m || days.some(function(d) { return d < 1 || d > last; })) {
+      result.errors.push((i + 1) + '行目「' + line + '」');
+      return;
+    }
+    days.forEach(function(d) {
+      result.items.push({ date: month + '-' + String(d).padStart(2, '0'), text: m[2] });
+    });
+  });
+  result.items.sort(function(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+  return result;
+}
+
+// [筋トレA] のような見出しごとに分けたメニューから、予定の名前に合うものを返す
+function fitnessMenuFor(menusText, itemText) {
+  var menus = {};
+  var name = null;
+  String(menusText || '').split('\n').forEach(function(raw) {
+    var head = raw.trim().match(/^[\[［【](.+)[\]］】]$/);
+    if (head) { name = head[1].trim(); menus[name] = []; }
+    else if (name !== null) menus[name].push(raw);
+  });
+  var hit = Object.keys(menus).filter(function(n) { return itemText.indexOf(n) === 0; })
+    .sort(function(a, b) { return b.length - a.length; })[0];
+  return hit ? menus[hit].join('\n').trim() : '';
+}
+
+// 運動の予定を決まったルールで作る：
+// ・出勤日は1日おきに運動し、筋トレ（開始日以降、AとBを交互）と早歩き20分を交互に行う
+// ・休みの日は週に1回（月曜始まり）だけ早歩き30分、ほかは休養
+// ・通院など、運動以外の予定がある日には入れない
+function buildFitnessPlan(month, workDays, strengthStart, fixedDates, prevItems) {
+  var items = [];
+  var ym = month.split('-').map(Number);
+  var last = lastDayOfMonth(month);
+  // 前月の最終日に運動していれば、1日は続けて行わない
+  var prevLast = fmtDateYMD(new Date(ym[0], ym[1] - 1, 0));
+  var active = prevItems.some(function(x) { return x.date === prevLast && isFitnessExercise(x.text); });
+  var prevStrength = prevItems.filter(function(x) { return x.text.indexOf('筋トレ') === 0; }).pop();
+  var nextMenu = prevStrength && prevStrength.text.indexOf('筋トレA') === 0 ? '筋トレB' : '筋トレA';
+  var strengthTurn = true;
+  var walkedOffThisWeek = false;
+  for (var d = 1; d <= last; d++) {
+    var date = month + '-' + String(d).padStart(2, '0');
+    if (new Date(ym[0], ym[1] - 1, d).getDay() === 1) walkedOffThisWeek = false;
+    var text = null;
+    if (fixedDates.indexOf(date) >= 0) {
+      text = null;
+    } else if (workDays.indexOf(d) < 0) {
+      if (!walkedOffThisWeek) { text = '早歩き30分'; walkedOffThisWeek = true; }
+    } else if (!active) {
+      if (strengthStart && date >= strengthStart && strengthTurn) {
+        text = nextMenu;
+        nextMenu = nextMenu === '筋トレA' ? '筋トレB' : '筋トレA';
+        strengthTurn = false;
+      } else {
+        text = '早歩き20分';
+        strengthTurn = true;
+      }
+    }
+    active = !!text;
+    if (text) items.push({ date: date, text: text });
+  }
+  return items;
+}
+
+// 同じ内容の予定を「2,4,9 早歩き20分」の1行にまとめる
+function fitnessItemsToText(items) {
+  var groups = {};
+  items.forEach(function(x) { (groups[x.text] = groups[x.text] || []).push(Number(x.date.slice(8))); });
+  return Object.keys(groups).map(function(t) { return groups[t].join(',') + ' ' + t; }).join('\n');
+}
+
+function generateFitnessPlan() {
+  var month = saveFitnessForm();
+  if (!month) return;
+  var f = loadFitness();
+  var shift = parseShiftDays(month, f.shifts[month]);
+  if (shift.error) { setFitnessPlanStatus(shift.error, true); return; }
+  var current = parseFitnessPlan(month, f.plans[month]);
+  if (current.errors.length) {
+    setFitnessPlanStatus('予定に読み取れない行があります。直してからもう一度押してください：' + current.errors.join('、'), true);
+    return;
+  }
+  var fixed = current.items.filter(function(x) { return !isFitnessExercise(x.text); });
+  var ym = month.split('-').map(Number);
+  var prevMonth = fmtDateYMD(new Date(ym[0], ym[1] - 2, 1)).slice(0, 7);
+  var items = buildFitnessPlan(month, shift.days, f.strengthStart,
+    fixed.map(function(x) { return x.date; }), parseFitnessPlan(prevMonth, f.plans[prevMonth]).items);
+  f.plans[month] = fitnessItemsToText(items.concat(fixed));
+  saveFitness(f);
+  document.getElementById('fitnessPlanInput').value = f.plans[month];
+  setFitnessPlanStatus('予定を作りました。内容を確認して「Googleカレンダーに登録」を押してください');
+}
+
+// ---------- Googleカレンダーへの登録 ----------
+var CALENDAR_WRITE_SCOPE = 'https://www.googleapis.com/auth/calendar.events.owned';
+
+function hasCalendarWriteToken() {
+  if (!getValidCachedToken()) return false;
+  var saved = JSON.parse(localStorage.getItem(GOOGLE_TOKEN_KEY));
+  return (saved.scope || '').split(' ').indexOf(CALENDAR_WRITE_SCOPE) >= 0;
+}
+
+// 予定を書き込む権限は、登録ボタンを押した時だけ追加で求める（普段のログインでは求めない）
+function withCalendarWriteAccess(onReady) {
+  if (hasCalendarWriteToken()) {
+    gapi.client.setToken({ access_token: getValidCachedToken() });
+    onReady();
+    return;
+  }
+  setFitnessPlanStatus('Googleの許可画面を開いています…');
+  google.accounts.oauth2.initTokenClient({
+    client_id: loadSettings().googleClientId,
+    scope: 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/spreadsheets ' + CALENDAR_WRITE_SCOPE,
+    prompt: '',
+    login_hint: localStorage.getItem(GOOGLE_EMAIL_KEY) || undefined,
+    callback: function(resp) {
+      if (resp.error) {
+        setFitnessPlanStatus('許可されなかったため、登録していません：' + resp.error, true);
+        return;
+      }
+      if ((resp.scope || '').split(' ').indexOf(CALENDAR_WRITE_SCOPE) < 0) {
+        setFitnessPlanStatus('カレンダーの予定を変更する許可にチェックが入っていないため、登録していません。もう一度押して許可してください', true);
+        return;
+      }
+      saveAccessToken(resp);
+      gapi.client.setToken({ access_token: resp.access_token });
+      onReady();
+    },
+    error_callback: function(err) {
+      setFitnessPlanStatus(err && err.type === 'popup_closed'
+        ? '許可が完了していないため、登録していません'
+        : '許可画面を開けませんでした。ポップアップがブロックされていないか確認してください', true);
+    }
+  }).requestAccessToken();
+}
+
+// 予定1件をカレンダーの形式にする。IDを日付から決めるので、登録し直しても重複しない
+function toCalendarEvent(item, index, f, workDays) {
+  var ev = {
+    id: 'fit' + item.date.replace(/-/g, '') + 'n' + index,
+    status: 'confirmed',
+    summary: item.text,
+    description: fitnessMenuFor(f.menus, item.text),
+    extendedProperties: { private: { dashboardPlan: 'fitness' } }
+  };
+  var p = item.date.split('-').map(Number);
+  if (!isFitnessExercise(item.text)) {
+    ev.start = { date: item.date };
+    ev.end = { date: fmtDateYMD(new Date(p[0], p[1] - 1, p[2] + 1)) };
+    return ev;
+  }
+  var time = (workDays.indexOf(p[2]) >= 0 ? f.workTime : f.offTime).split(':').map(Number);
+  var minutes = Number((item.text.match(/(\d+)分/) || [])[1]) || 20;
+  var start = new Date(p[0], p[1] - 1, p[2], time[0], time[1]);
+  ev.start = { dateTime: start.toISOString() };
+  ev.end = { dateTime: new Date(start.getTime() + minutes * 60000).toISOString() };
+  ev.reminders = { useDefault: false, overrides: [{ method: 'popup', minutes: 10 }] };
+  return ev;
+}
+
+function googleErrorCode(e) {
+  return (e && e.status) || (e && e.result && e.result.error && e.result.error.code);
+}
+
+function registerFitnessPlan() {
+  var month = saveFitnessForm();
+  if (!month) return;
+  var f = loadFitness();
+  var plan = parseFitnessPlan(month, f.plans[month]);
+  if (plan.errors.length) {
+    setFitnessPlanStatus('読み取れない行があるため、登録していません：' + plan.errors.join('、'), true);
+    return;
+  }
+  var shift = parseShiftDays(month, f.shifts[month]);
+  if (shift.error) { setFitnessPlanStatus(shift.error, true); return; }
+  var today = todayDateStr();
+  if (month < today.slice(0, 7)) { setFitnessPlanStatus('過ぎた月の予定は登録できません', true); return; }
+  if (!isGoogleReady()) {
+    setFitnessPlanStatus('Googleの準備ができていません。設定を確認するか、少し待ってからもう一度押してください', true);
+    return;
+  }
+  var countByDate = {};
+  var events = plan.items.map(function(item) {
+    var n = countByDate[item.date] = (countByDate[item.date] || 0) + 1;
+    return { date: item.date, ev: toCalendarEvent(item, n - 1, f, shift.days) };
+  }).filter(function(x) { return x.date >= today; }).map(function(x) { return x.ev; });
+  // 確認の後に許可画面を開くと、ポップアップとしてブロックされることがあるため、許可を先に済ませる
+  withCalendarWriteAccess(function() {
+    if (!window.confirm(Number(month.slice(5)) + '月の今日以降の予定' + events.length + '件をGoogleカレンダーに登録します。\n' +
+      '前にここから登録した予定は、今の内容に置き換わります。よろしいですか？')) {
+      setFitnessPlanStatus('登録をやめました');
+      return;
+    }
+    syncFitnessEvents(month, today, events);
+  });
+}
+
+// 今日以降の、このカードから登録した予定だけを今の内容にそろえる（ほかの予定や過去の予定には触らない）
+async function syncFitnessEvents(month, today, events) {
+  var btn = document.getElementById('fitnessRegisterBtn');
+  var api = gapi.client.calendar.events;
+  btn.disabled = true;
+  setFitnessPlanStatus('登録しています…');
+  try {
+    var ym = month.split('-').map(Number);
+    var from = today > month + '-01' ? today : month + '-01';
+    var fp = from.split('-').map(Number);
+    var resp = await api.list({
+      calendarId: 'primary',
+      privateExtendedProperty: 'dashboardPlan=fitness',
+      timeMin: new Date(fp[0], fp[1] - 1, fp[2]).toISOString(),
+      timeMax: new Date(ym[0], ym[1], 1).toISOString(),
+      singleEvents: true,
+      maxResults: 250
+    });
+    var existing = (resp.result.items || []).map(function(x) { return x.id; });
+    var wanted = events.map(function(x) { return x.id; });
+    for (var i = 0; i < events.length; i++) {
+      var ev = events[i];
+      if (existing.indexOf(ev.id) < 0) {
+        try {
+          await api.insert({ calendarId: 'primary', resource: ev });
+          continue;
+        } catch (e) {
+          // 前に削除した予定などは同じIDが残っているため、更新して復活させる
+          if (googleErrorCode(e) !== 409) throw e;
+        }
+      }
+      await api.update({ calendarId: 'primary', eventId: ev.id, resource: ev });
+    }
+    // カレンダー側で別の日に動かした予定を誤って消さないよう、IDの日付が対象の期間のものだけ削除する
+    var removed = existing.filter(function(id) {
+      var ymd = id.slice(3, 11);
+      return /^fit\d{8}n\d+$/.test(id) && wanted.indexOf(id) < 0 &&
+        ymd >= from.replace(/-/g, '') && ymd.slice(0, 6) === month.replace('-', '');
+    });
+    for (var j = 0; j < removed.length; j++) {
+      await api.delete({ calendarId: 'primary', eventId: removed[j] });
+    }
+    setFitnessPlanStatus(events.length + '件をGoogleカレンダーに登録しました' + (removed.length ? '（なくなった予定' + removed.length + '件は削除）' : ''));
+    loadTodayEvents();
+  } catch (e) {
+    var code = googleErrorCode(e);
+    var detail = (e && e.result && e.result.error && e.result.error.message) || (e && e.message) || JSON.stringify(e);
+    if (code === 401 || code === 403) clearCachedToken();
+    logAppError('カレンダー登録', detail);
+    setFitnessPlanStatus('途中で登録に失敗しました。もう一度押すと、続きから重複なしで登録します：' + detail, true);
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 // ========== よく使うリンク（ブックマーク） ==========
@@ -2791,7 +3017,7 @@ var GOOGLE_TOKEN_KEY = 'dashboardGoogleToken';
 function saveAccessToken(resp) {
   // 失効直前の取得失敗を避けるため2分早めに期限切れ扱いにする
   var expiresAt = Date.now() + (resp.expires_in * 1000) - 120000;
-  localStorage.setItem(GOOGLE_TOKEN_KEY, JSON.stringify({ access_token: resp.access_token, expires_at: expiresAt }));
+  localStorage.setItem(GOOGLE_TOKEN_KEY, JSON.stringify({ access_token: resp.access_token, expires_at: expiresAt, scope: resp.scope || '' }));
 }
 
 function getValidCachedToken() {
