@@ -642,16 +642,16 @@ body.login-gate-open { overflow: hidden; }
             <div><label class="fitness-label" for="fitnessOffTime">休みの日の開始時刻</label>
               <input type="time" id="fitnessOffTime"></div>
           </div>
-          <div class="field-hint">「筋トレを始める日」が空欄の間は、早歩きだけの予定になります。運動を控えるように言われているときは空欄にしてください</div>
+          <div class="field-hint">「筋トレを始める日」が空欄の間は、筋トレとプランクを入れず、早歩きだけの予定になります。運動を控えるように言われているときは空欄にしてください</div>
           <label class="fitness-label" for="fitnessShiftInput">出勤日</label>
           <textarea class="quick-memo-textarea" id="fitnessShiftInput" style="min-height:60px;" placeholder="例：2,3,4,5,8-11"></textarea>
           <button class="btn btn-secondary" style="margin-top:8px;" onclick="generateFitnessPlan()">シフトから予定を作る</button>
 
           <label class="fitness-label" for="fitnessPlanInput">予定（登録前に書き直せます）</label>
           <textarea class="quick-memo-textarea" id="fitnessPlanInput" placeholder="2,4,9 早歩き20分&#10;6 通院"></textarea>
-          <div class="field-hint">「早歩き」「筋トレ」以外の行は終日の予定になります。予定を作り直しても消えず、その日には運動を入れません</div>
+          <div class="field-hint">「早歩き」「筋トレ」「プランク」で始まらない行は終日の予定になります。予定を作り直しても消えず、その日には運動を入れません</div>
           <label class="fitness-label" for="fitnessMenuInput">筋トレのメニュー（予定の説明欄に入ります）</label>
-          <textarea class="quick-memo-textarea" id="fitnessMenuInput" placeholder="[筋トレA]&#10;スクワット 10回×2&#10;&#10;[筋トレB]&#10;プランク 20秒×2"></textarea>
+          <textarea class="quick-memo-textarea" id="fitnessMenuInput" placeholder="（入力例）&#10;[筋トレA]&#10;スクワット 10回×2&#10;&#10;[プランク]&#10;20秒×2"></textarea>
           <button class="btn btn-primary" id="fitnessRegisterBtn" style="margin-top:8px;" onclick="registerFitnessPlan()">Googleカレンダーに登録</button>
           <div class="status-msg" id="fitnessPlanStatus" aria-live="polite"></div>
         </div>
@@ -1454,7 +1454,7 @@ function lastDayOfMonth(month) {
   return new Date(ym[0], ym[1], 0).getDate();
 }
 function isFitnessExercise(text) {
-  return /^(早歩き|筋トレ)/.test(text);
+  return /^(早歩き|筋トレ|プランク)/.test(text);
 }
 
 // 「2027年1月出勤日 1月2,3,4,8-11」のような文章から出勤日の一覧を取り出す
@@ -1508,46 +1508,75 @@ function fitnessMenuFor(menusText, itemText) {
     if (head) { name = head[1].trim(); menus[name] = []; }
     else if (name !== null) menus[name].push(raw);
   });
-  var hit = Object.keys(menus).filter(function(n) { return itemText.indexOf(n) === 0; })
-    .sort(function(a, b) { return b.length - a.length; })[0];
-  return hit ? menus[hit].join('\n').trim() : '';
+  // 「筋トレA＋早歩き30分＋プランク」のような予定は、それぞれのメニューを順に並べる
+  return itemText.split('＋').map(function(part) {
+    var hit = Object.keys(menus).filter(function(n) { return part.indexOf(n) === 0; })
+      .sort(function(a, b) { return b.length - a.length; })[0];
+    return hit ? '【' + hit + '】\n' + menus[hit].join('\n').trim() : '';
+  }).filter(Boolean).join('\n\n');
 }
 
 // 運動の予定を決まったルールで作る：
-// ・出勤日は1日おきに運動し、筋トレ（開始日以降、AとBを交互）と早歩き20分を交互に行う
-// ・休みの日は週に1回（月曜始まり）だけ早歩き30分、ほかは休養
-// ・通院など、運動以外の予定がある日には入れない
+// ・出勤日は1日おきに運動し、筋トレ（AとBを交互）と早歩き20分を交互に行う
+// ・休みの日は週に1回（月曜始まり）だけ、筋トレと早歩き30分の両方を行い、ほかは休養
+// ・筋トレは2日続けない。休みの日の筋トレを優先し、前日の出勤日は早歩きにする
+// ・プランクは休養の日も含めて毎日行う
+// ・筋トレとプランクは「筋トレを始める日」から入れる
+// ・通院など、運動以外の予定がある日には何も入れない
 function buildFitnessPlan(month, workDays, strengthStart, fixedDates, prevItems) {
   var items = [];
   var ym = month.split('-').map(Number);
   var last = lastDayOfMonth(month);
-  // 前月の最終日に運動していれば、1日は続けて行わない
+  function dateOf(d) { return month + '-' + String(d).padStart(2, '0'); }
+  function dowOf(d) { return new Date(ym[0], ym[1] - 1, d).getDay(); }
+  function isFreeOff(d) { return d <= last && workDays.indexOf(d) < 0 && fixedDates.indexOf(dateOf(d)) < 0; }
+  function canStrength(d) { return !!strengthStart && dateOf(d) >= strengthStart; }
+
+  // 前月の最後の運動を引き継ぎ、月をまたいでも続けて行わないようにする
   var prevLast = fmtDateYMD(new Date(ym[0], ym[1] - 1, 0));
-  var active = prevItems.some(function(x) { return x.date === prevLast && isFitnessExercise(x.text); });
-  var prevStrength = prevItems.filter(function(x) { return x.text.indexOf('筋トレ') === 0; }).pop();
-  var nextMenu = prevStrength && prevStrength.text.indexOf('筋トレA') === 0 ? '筋トレB' : '筋トレA';
-  var strengthTurn = true;
-  var walkedOffThisWeek = false;
+  var prevActive = prevItems.filter(function(x) { return /早歩き|筋トレ/.test(x.text); });
+  var prevFinal = prevActive[prevActive.length - 1];
+  var prevStrength = prevActive.filter(function(x) { return /筋トレ/.test(x.text); }).pop();
+  var active = !!prevFinal && prevFinal.date === prevLast;
+  var strengthYesterday = active && /筋トレ/.test(prevFinal.text);
+  var strengthTurn = !(prevFinal && /筋トレ/.test(prevFinal.text));
+  var nextMenu = prevStrength && /筋トレA/.test(prevStrength.text) ? '筋トレB' : '筋トレA';
+  var offDoneThisWeek = false;
+
   for (var d = 1; d <= last; d++) {
-    var date = month + '-' + String(d).padStart(2, '0');
-    if (new Date(ym[0], ym[1] - 1, d).getDay() === 1) walkedOffThisWeek = false;
-    var text = null;
-    if (fixedDates.indexOf(date) >= 0) {
-      text = null;
+    if (dowOf(d) === 1) offDoneThisWeek = false;
+    var strength = false;
+    var walk = '';
+    var fixed = fixedDates.indexOf(dateOf(d)) >= 0;
+    if (fixed) {
+      // 何も入れない
     } else if (workDays.indexOf(d) < 0) {
-      if (!walkedOffThisWeek) { text = '早歩き30分'; walkedOffThisWeek = true; }
-    } else if (!active) {
-      if (strengthStart && date >= strengthStart && strengthTurn) {
-        text = nextMenu;
-        nextMenu = nextMenu === '筋トレA' ? '筋トレB' : '筋トレA';
-        strengthTurn = false;
-      } else {
-        text = '早歩き20分';
-        strengthTurn = true;
+      if (!offDoneThisWeek) {
+        strength = canStrength(d) && !strengthYesterday;
+        // 前日が筋トレで両方はできない場合、同じ週に別の休みがあればそちらに回す
+        var laterOff = false;
+        for (var n = d + 1; n <= last && dowOf(n) !== 1; n++) laterOff = laterOff || isFreeOff(n);
+        if (strength || !canStrength(d) || !laterOff) {
+          walk = '早歩き30分';
+          offDoneThisWeek = true;
+        }
       }
+    } else if (!active) {
+      var tomorrowOff = isFreeOff(d + 1) && (!offDoneThisWeek || dowOf(d + 1) === 1);
+      if (canStrength(d) && strengthTurn && !strengthYesterday && !tomorrowOff) strength = true;
+      else walk = '早歩き20分';
     }
-    active = !!text;
-    if (text) items.push({ date: date, text: text });
+    var parts = [];
+    if (strength) {
+      parts.push(nextMenu);
+      nextMenu = nextMenu === '筋トレA' ? '筋トレB' : '筋トレA';
+    }
+    if (walk) parts.push(walk);
+    active = parts.length > 0;
+    if (active) strengthTurn = !strength;
+    strengthYesterday = strength;
+    if (canStrength(d) && !fixed) parts.push('プランク');
+    if (parts.length) items.push({ date: dateOf(d), text: parts.join('＋') });
   }
   return items;
 }
@@ -1640,7 +1669,10 @@ function toCalendarEvent(item, index, f, workDays) {
     return ev;
   }
   var time = (workDays.indexOf(p[2]) >= 0 ? f.workTime : f.offTime).split(':').map(Number);
-  var minutes = Number((item.text.match(/(\d+)分/) || [])[1]) || 20;
+  // 所要時間の目安：早歩きは書いてある分数、筋トレは20分、プランクは5分
+  var minutes = item.text.split('＋').reduce(function(sum, part) {
+    return sum + (Number((part.match(/(\d+)分/) || [])[1]) || (part.indexOf('プランク') === 0 ? 5 : 20));
+  }, 0);
   var start = new Date(p[0], p[1] - 1, p[2], time[0], time[1]);
   ev.start = { dateTime: start.toISOString() };
   ev.end = { dateTime: new Date(start.getTime() + minutes * 60000).toISOString() };
